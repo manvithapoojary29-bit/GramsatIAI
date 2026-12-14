@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Sprout, Landmark, MessageSquareWarning, BriefcaseBusiness,
-  ShoppingBasket, HeartPulse, GraduationCap, CloudSun, Wrench,
-  Search, Menu, X, ArrowRight, Bot, Languages, ShieldCheck,
-  Database, Leaf, Sparkles, UserCheck, Lock, CheckCircle2, Globe
+  ShoppingBasket, HeartPulse, GraduationCap, CloudSun,
+  Search, Menu, X, ArrowRight, Bot, ShieldCheck,
+  Leaf, UserCheck, Lock, CheckCircle2, Globe, MessageSquare, LogOut
 } from 'lucide-react';
 
 import { supabase } from './supabaseClient';
 import { useAuth } from './context/AuthContext';
-import { TEXT, SERVICE_CATALOG, LANGUAGES, pickLang } from './utils/i18n';
-import { DEMO_MARKETPLACE_LISTINGS } from './data/ruralMarketplaceData';
-import { LOCAL_SERVICE_CATEGORIES } from './data/localServicesData';
+import { useLanguage } from './context/LanguageContext';
+import { SERVICE_CATALOG, LANGUAGES, pickLang } from './i18n';
 import SmartFarming from './components/SmartFarming';
 import GovernmentSchemes from './components/GovernmentSchemes';
 import Complaints from './components/Complaints';
@@ -28,72 +27,90 @@ import './App.css';
 const MODULE_ICONS = {
   'smart-farming': Sprout,
   'government-schemes': Landmark,
-  'local-services': Wrench,
-  marketplace: ShoppingBasket,
   complaints: MessageSquareWarning,
   jobs: BriefcaseBusiness,
+  marketplace: ShoppingBasket,
   healthcare: HeartPulse,
   education: GraduationCap,
   weather: CloudSun,
 };
 
-function getInitialLanguage() {
-  try {
-    const saved = localStorage.getItem('gram_sathi_lang');
-    if (saved === 'en' || saved === 'kn' || saved === 'hi') return saved;
-  } catch {
-    // ignore storage errors
-  }
-  return 'en';
-}
-
 function App() {
-  const { user, profile, schemaWarning } = useAuth();
-  const [dbStatus, setDbStatus] = useState('Checking connection...');
+  const { user, profile, schemaWarning, signOut, loading: authLoading } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
+  const [dbState, setDbState] = useState({ status: 'checking', message: '' });
   const [search, setSearch] = useState('');
-  const [language, setLanguage] = useState(getInitialLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [activePage, setActivePage] = useState('home');
-
-  const t = TEXT[language] || TEXT.en;
-
-  function changeLanguage(nextLang) {
-    if (!['en', 'kn', 'hi'].includes(nextLang)) return;
-    setLanguage(nextLang);
-    try {
-      localStorage.setItem('gram_sathi_lang', nextLang);
-    } catch {
-      // ignore storage errors
-    }
-  }
+  const [pendingScrollTarget, setPendingScrollTarget] = useState('');
 
   useEffect(() => {
     async function checkDatabase() {
-      const { data, error } = await supabase
-        .from('connection_test')
-        .select('message')
-        .eq('id', 1)
-        .single();
+      try {
+        const { data, error } = await supabase
+          .from('connection_test')
+          .select('message')
+          .eq('id', 1)
+          .single();
 
-      setDbStatus(error ? 'Database connection unavailable' : data.message);
+        if (error || !data?.message) {
+          setDbState({ status: 'unavailable', message: '' });
+        } else {
+          setDbState({ status: 'connected', message: data.message });
+        }
+      } catch {
+        setDbState({ status: 'unavailable', message: '' });
+      }
     }
     checkDatabase();
   }, []);
 
   useEffect(() => {
     const profLang = profile?.preferred_language;
-    if (profLang && ['en', 'kn', 'hi'].includes(profLang)) {
-      changeLanguage(profLang);
+    if (profLang && LANGUAGES.some((l) => l.code === profLang)) {
+      setLanguage(profLang);
     }
-  }, [profile?.preferred_language]);
+  }, [profile?.preferred_language, setLanguage]);
+
+  useEffect(() => {
+    if (activePage === 'home' && pendingScrollTarget) {
+      const targetId = pendingScrollTarget;
+      setPendingScrollTarget('');
+      requestAnimationFrame(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+        }
+      });
+    }
+  }, [activePage, pendingScrollTarget]);
+
+  useEffect(() => {
+    if (!authLoading && !user && activePage === 'admin') {
+      setActivePage('home');
+    }
+  }, [authLoading, user, activePage]);
+
+  async function handleLogout() {
+    try {
+      await signOut();
+    } catch {
+      // session state is cleared in AuthContext finally block
+    } finally {
+      setAuthModalOpen(false);
+      setMenuOpen(false);
+      setActivePage('home');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
 
   const filteredModules = useMemo(() => {
     const term = search.toLowerCase().trim();
     if (!term) return SERVICE_CATALOG;
     return SERVICE_CATALOG.filter((m) =>
-      [m.name.en, m.name.kn, m.name.hi, m.desc.en, m.desc.kn, m.desc.hi]
+      [m.name.en, m.name.kn, m.name.hi, m.desc.en, m.desc.kn, m.desc.hi, m.status.en, m.status.kn]
         .join(' ')
         .toLowerCase()
         .includes(term)
@@ -112,28 +129,91 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function goToServices(e) {
+    if (e) e.preventDefault();
+    setMenuOpen(false);
+    if (activePage !== 'home') {
+      setPendingScrollTarget('services');
+      setActivePage('home');
+    } else {
+      const el = document.getElementById('services');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  const dbDisplayText =
+    dbState.status === 'connected'
+      ? dbState.message
+      : dbState.status === 'checking'
+      ? t('dbChecking')
+      : t('dbUnavailable');
+
   function renderActiveModule() {
     switch (activePage) {
       case 'smart-farming':
         return <SmartFarming onBack={goHome} language={language} />;
       case 'government-schemes':
-        return <GovernmentSchemes onBack={goHome} language={language} onRequireAuth={() => setAuthModalOpen(true)} />;
+        return (
+          <GovernmentSchemes
+            onBack={goHome}
+            language={language}
+            onRequireAuth={() => setAuthModalOpen(true)}
+          />
+        );
       case 'local-services':
-        return <LocalServices onBack={goHome} language={language} onRequireAuth={() => setAuthModalOpen(true)} />;
+        return (
+          <LocalServices
+            onBack={goHome}
+            language={language}
+            onRequireAuth={() => setAuthModalOpen(true)}
+          />
+        );
       case 'complaints':
-        return <Complaints onBack={goHome} language={language} onRequireAuth={() => setAuthModalOpen(true)} />;
+        return (
+          <Complaints
+            onBack={goHome}
+            language={language}
+            onRequireAuth={() => setAuthModalOpen(true)}
+          />
+        );
       case 'jobs':
-        return <Jobs onBack={goHome} language={language} onRequireAuth={() => setAuthModalOpen(true)} />;
+        return (
+          <Jobs
+            onBack={goHome}
+            language={language}
+            onRequireAuth={() => setAuthModalOpen(true)}
+          />
+        );
       case 'marketplace':
-        return <Marketplace onBack={goHome} language={language} onRequireAuth={() => setAuthModalOpen(true)} />;
+        return (
+          <Marketplace
+            onBack={goHome}
+            language={language}
+            onRequireAuth={() => setAuthModalOpen(true)}
+            onOpenLocalServices={() => openModule('local-services')}
+          />
+        );
       case 'healthcare':
         return <Healthcare onBack={goHome} language={language} />;
       case 'education':
-        return <Education onBack={goHome} language={language} onRequireAuth={() => setAuthModalOpen(true)} />;
+        return (
+          <Education
+            onBack={goHome}
+            language={language}
+            onRequireAuth={() => setAuthModalOpen(true)}
+          />
+        );
       case 'weather':
         return <Weather onBack={goHome} language={language} />;
       case 'admin':
-        return <AdminDashboard onBack={goHome} language={language} onRequireAuth={() => setAuthModalOpen(true)} />;
+        return (
+          <AdminDashboard
+            onBack={goHome}
+            language={language}
+            onRequireAuth={() => setAuthModalOpen(true)}
+            onLogout={handleLogout}
+          />
+        );
       default:
         return null;
     }
@@ -154,8 +234,9 @@ function App() {
             <Sprout size={24} />
           </span>
           <span>
-            Gram<strong>Sathi</strong> AI
-            <small>{t.brandSub}</small>
+            {t('brandPart1')}
+            <strong>{t('brandPart2')}</strong> {t('brandPart3')}
+            <small>{t('brandSub')}</small>
           </span>
         </a>
 
@@ -163,7 +244,8 @@ function App() {
           type="button"
           className="menu-toggle"
           onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Toggle navigation"
+          aria-label={t('toggleNavLabel')}
+          aria-expanded={menuOpen}
         >
           {menuOpen ? <X /> : <Menu />}
         </button>
@@ -174,43 +256,16 @@ function App() {
             className={`nav-action-link ${activePage === 'home' ? 'active-nav' : ''}`}
             onClick={goHome}
           >
-            {t.home}
+            {t('home')}
           </button>
 
           <a
             href="#services"
             className="nav-action-link"
-            onClick={() => {
-              setMenuOpen(false);
-              if (activePage !== 'home') setActivePage('home');
-            }}
+            onClick={goToServices}
           >
-            {t.services}
+            {t('services')}
           </a>
-
-          <button
-            type="button"
-            className={`nav-action-link ${activePage === 'marketplace' ? 'active-nav' : ''}`}
-            onClick={() => openModule('marketplace')}
-          >
-            {t.marketplaceNav}
-          </button>
-
-          <button
-            type="button"
-            className={`nav-action-link ${activePage === 'local-services' ? 'active-nav' : ''}`}
-            onClick={() => openModule('local-services')}
-          >
-            {t.localServicesNav}
-          </button>
-
-          <button
-            type="button"
-            className={`nav-action-link ${activePage === 'government-schemes' ? 'active-nav' : ''}`}
-            onClick={() => openModule('government-schemes')}
-          >
-            {t.schemesNav}
-          </button>
 
           <button
             type="button"
@@ -220,7 +275,7 @@ function App() {
               setAssistantOpen(true);
             }}
           >
-            <Bot size={15} /> {t.assistant}
+            <Bot size={15} /> {t('assistant')}
           </button>
 
           <button
@@ -228,18 +283,20 @@ function App() {
             className={`nav-action-link ${activePage === 'admin' ? 'active-nav' : ''}`}
             onClick={() => openModule('admin')}
           >
-            <Lock size={14} /> {t.admin}
+            <Lock size={14} /> {t('admin')}
           </button>
 
           <div className="lang-select-wrap">
             <Globe size={15} />
             <select
               value={language}
-              onChange={(e) => changeLanguage(e.target.value)}
-              aria-label="Select language"
+              onChange={(e) => setLanguage(e.target.value)}
+              aria-label={t('selectLanguageLabel')}
             >
               {LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>{lang.label}</option>
+                <option key={lang.code} value={lang.code}>
+                  {lang.label}
+                </option>
               ))}
             </select>
           </div>
@@ -253,14 +310,25 @@ function App() {
             }}
           >
             <UserCheck size={16} />
-            {user ? (profile?.full_name?.split(' ')[0] || t.account) : t.signIn}
+            {user ? profile?.full_name?.split(' ')[0] || t('account') : t('signIn')}
           </button>
+
+          {user && (
+            <button
+              type="button"
+              className="auth-nav-btn"
+              onClick={handleLogout}
+            >
+              <LogOut size={15} />
+              {t('logout')}
+            </button>
+          )}
         </div>
       </nav>
 
       {schemaWarning && (
         <div className="schema-top-banner">
-          <strong>{t.setupNeeded}</strong> {schemaWarning}
+          <strong>{t('setupNeeded')}</strong> {schemaWarning}
         </div>
       )}
 
@@ -268,24 +336,26 @@ function App() {
         renderActiveModule()
       ) : (
         <main>
-          {/* MODERN HERO */}
-          <section className="hero-modern" id="home">
+          {/* HERO SECTION — Matches PDF Page 1 */}
+          <section className="hero" id="home">
             <div className="hero-content">
               <span className="eyebrow pill-eyebrow">
-                <Sparkles size={14} /> {t.heroEyebrow}
+                <Sprout size={14} /> {t('heroEyebrow')}
               </span>
 
               <h1>
-                {t.heroTitle1}<br />
-                {t.heroTitle2}<br />
-                <span>{t.heroTitle3}</span>
+                {t('heroTitle1')}
+                <br />
+                {t('heroTitle2')}
+                <br />
+                <span>{t('heroTitle3')}</span>
               </h1>
 
-              <p>{t.heroDesc}</p>
+              <p>{t('heroDesc')}</p>
 
               <div className="hero-actions">
-                <a href="#services" className="primary-btn">
-                  {t.exploreServices} <ArrowRight size={17} />
+                <a href="#services" className="primary-btn" onClick={goToServices}>
+                  {t('exploreServices')} <ArrowRight size={17} />
                 </a>
 
                 <button
@@ -293,114 +363,53 @@ function App() {
                   className="secondary-btn"
                   onClick={() => setAssistantOpen(true)}
                 >
-                  <Bot size={18} /> {t.askAi}
-                </button>
-
-                <button
-                  type="button"
-                  className="gold-btn"
-                  onClick={() => openModule('marketplace')}
-                >
-                  <ShoppingBasket size={17} /> {t.openMarketplaceBtn}
+                  <MessageSquare size={17} /> {t('askAi')}
                 </button>
               </div>
 
               <div className="hero-note">
                 <ShieldCheck size={16} />
-                {t.heroNote}
+                <span>{t('heroNote')}</span>
               </div>
             </div>
 
-            <div className="hero-visual-panel">
-              <div className="hero-art">
-                <span className="sun">☀️</span>
-                <div className="hill hill-back" />
-                <div className="hill hill-front" />
-                <span className="village-house">🏡</span>
-                <span className="farmer">👩‍🌾</span>
-                <div className="field-label">
-                  <Leaf size={17} /> ಕರ್ನಾಟಕ • Karnataka • कर्नाटक
-                </div>
-              </div>
-
-              <div className="hero-quick-grid">
-                <button type="button" className="quick-mini-card" onClick={() => openModule('smart-farming')}>
-                  <Sprout size={18} />
-                  <span>{pickLang(language, SERVICE_CATALOG[0].name)}</span>
-                </button>
-                <button type="button" className="quick-mini-card" onClick={() => openModule('local-services')}>
-                  <Wrench size={18} />
-                  <span>{pickLang(language, SERVICE_CATALOG[2].name)}</span>
-                </button>
-                <button type="button" className="quick-mini-card" onClick={() => openModule('government-schemes')}>
-                  <Landmark size={18} />
-                  <span>{pickLang(language, SERVICE_CATALOG[1].name)}</span>
-                </button>
+            <div className="hero-art" aria-label={t('heroFieldLabel')}>
+              <span className="sun" aria-hidden="true">☀️</span>
+              <div className="hill hill-back" />
+              <div className="hill hill-front" />
+              <span className="village-house" aria-hidden="true">🏡</span>
+              <span className="farmer" aria-hidden="true">👩‍🌾</span>
+              <div className="field-label">
+                <Leaf size={17} /> {t('heroFieldLabel')}
               </div>
             </div>
           </section>
 
-          {/* VERIFIED PLATFORM STATISTICS */}
-          <section className="stats-showcase">
-            <div className="section-heading">
-              <span className="eyebrow">{t.statsEyebrow}</span>
-              <h2>{t.statsTitle}</h2>
-              <p>{t.statsSub}</p>
-            </div>
-
-            <div className="platform-stats-grid">
-              <div className="platform-stat-card">
-                <span className="stat-num">{SERVICE_CATALOG.length}</span>
-                <strong>{t.statModules}</strong>
-                <small>{t.statModulesNote}</small>
-              </div>
-              <div className="platform-stat-card">
-                <span className="stat-num">2,066</span>
-                <strong>{t.statSchemes}</strong>
-                <small>{t.statSchemesNote}</small>
-              </div>
-              <div className="platform-stat-card">
-                <span className="stat-num">{DEMO_MARKETPLACE_LISTINGS.length}</span>
-                <strong>{t.statMarket}</strong>
-                <small>{t.statMarketNote}</small>
-              </div>
-              <div className="platform-stat-card">
-                <span className="stat-num">{LOCAL_SERVICE_CATEGORIES.length}</span>
-                <strong>{t.statLocalCats}</strong>
-                <small>{t.statLocalCatsNote}</small>
-              </div>
-              <div className="platform-stat-card">
-                <span className="stat-num">{LANGUAGES.length}</span>
-                <strong>{t.statLanguages}</strong>
-                <small>{t.statLanguagesNote}</small>
-              </div>
-            </div>
-          </section>
-
-          {/* 9 INTEGRATED SERVICES */}
+          {/* SERVICES DASHBOARD — 8 Integrated Modules matching PDF Page 1 */}
           <section className="services-section" id="services">
             <div className="section-heading">
-              <span className="eyebrow">{t.servicesEyebrow}</span>
-              <h2>{t.servicesTitle}</h2>
-              <p>{t.servicesSub}</p>
+              <span className="eyebrow">{t('servicesEyebrow')}</span>
+              <h2>{t('servicesTitle')}</h2>
+              <p>{t('servicesSub')}</p>
             </div>
 
             <div className="search-box">
               <Search size={19} />
               <input
                 type="search"
-                placeholder={t.searchPlaceholder}
+                placeholder={t('searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                aria-label={t('searchPlaceholder')}
               />
               {search && (
-                <button type="button" onClick={() => setSearch('')} aria-label="Clear search">
+                <button type="button" onClick={() => setSearch('')} aria-label={t('clearSearchLabel')}>
                   <X size={17} />
                 </button>
               )}
             </div>
 
-            <div className="service-grid">
+            <div className="service-grid service-grid-8">
               {filteredModules.map((mod) => {
                 const Icon = MODULE_ICONS[mod.id] || Sprout;
                 return (
@@ -411,7 +420,7 @@ function App() {
                     onClick={() => openModule(mod.id)}
                   >
                     <span className={`service-icon ${mod.color}`}>
-                      <Icon size={25} />
+                      <Icon size={24} />
                     </span>
 
                     <span className="service-title">
@@ -430,49 +439,36 @@ function App() {
               })}
 
               {filteredModules.length === 0 && (
-                <div className="empty-result">{t.noResults}</div>
+                <div className="empty-result">{t('noResults')}</div>
               )}
             </div>
           </section>
 
-          {/* AI ASSISTANT BANNER */}
+          {/* AI ASSISTANT BANNER — Matches PDF Page 5 */}
           <section className="assistant-section" id="assistant">
             <div className="assistant-icon">
               <Bot size={38} />
             </div>
 
             <div>
-              <span className="eyebrow gold-eyebrow">{t.assistantBannerEyebrow}</span>
-              <h2>{t.assistantBannerTitle}</h2>
-              <p>{t.assistantBannerDesc}</p>
+              <span className="eyebrow gold-eyebrow">{t('assistantBannerEyebrow')}</span>
+              <h2>{t('assistantBannerTitle')}</h2>
+              <p>{t('assistantBannerDesc')}</p>
               <button
                 type="button"
                 className="primary-btn"
                 onClick={() => setAssistantOpen(true)}
               >
-                {t.openAssistantBtn} <ArrowRight size={17} />
+                {t('openAssistantBtn')} <ArrowRight size={17} />
               </button>
             </div>
           </section>
 
-          {/* TRUST & TRANSPARENCY SECTION */}
-          <section className="trust-section">
-            <div className="section-heading">
-              <span className="eyebrow">{t.trustEyebrow}</span>
-              <h2>{t.trustTitle}</h2>
-            </div>
-
-            <div className="trust-grid">
-              {t.trustCards.map((card, i) => (
-                <article className="trust-card" key={i}>
-                  <span className="trust-icon">
-                    {i === 0 ? <Database size={20} /> : i === 1 ? <ShieldCheck size={20} /> : i === 2 ? <Lock size={20} /> : <Languages size={20} />}
-                  </span>
-                  <h3>{card.title}</h3>
-                  <p>{card.desc}</p>
-                </article>
-              ))}
-            </div>
+          {/* TECHNOLOGY FOR EVERY VILLAGE — Matches PDF Page 5 */}
+          <section className="about-section">
+            <Sprout size={26} />
+            <h2>{t('aboutTitle')}</h2>
+            <p>{t('aboutDesc')}</p>
           </section>
         </main>
       )}
@@ -481,34 +477,44 @@ function App() {
         <div className="footer-grid">
           <div>
             <div className="footer-brand left-brand">
-              <Sprout size={22} /> GramSathi AI
+              <Sprout size={22} /> {t('brandFull')}
             </div>
-            <p>{t.footerTagline}</p>
+            <p>{t('footerTagline')}</p>
             <div className="footer-status-pill">
-              <CheckCircle2 size={14} /> {t.footerDbLabel}: {dbStatus}
+              <CheckCircle2 size={14} /> {t('footerDbLabel')}: {dbDisplayText}
             </div>
           </div>
 
           <div>
-            <h4>{t.footerLinksTitle}</h4>
+            <h4>{t('footerLinksTitle')}</h4>
             <div className="footer-links-col">
-              <button type="button" onClick={goHome}>{t.home}</button>
-              <button type="button" onClick={() => openModule('smart-farming')}>{pickLang(language, SERVICE_CATALOG[0].name)}</button>
-              <button type="button" onClick={() => openModule('government-schemes')}>{t.schemesNav}</button>
-              <button type="button" onClick={() => openModule('local-services')}>{t.localServicesNav}</button>
-              <button type="button" onClick={() => openModule('marketplace')}>{t.marketplaceNav}</button>
+              <button type="button" onClick={goHome}>
+                {t('home')}
+              </button>
+              <button type="button" onClick={() => openModule('smart-farming')}>
+                {pickLang(language, SERVICE_CATALOG[0].name)}
+              </button>
+              <button type="button" onClick={() => openModule('government-schemes')}>
+                {pickLang(language, SERVICE_CATALOG[1].name)}
+              </button>
+              <button type="button" onClick={() => openModule('marketplace')}>
+                {pickLang(language, SERVICE_CATALOG[4].name)}
+              </button>
+              <button type="button" onClick={() => openModule('local-services')}>
+                {t('localServicesNav')}
+              </button>
             </div>
           </div>
 
           <div>
-            <h4>{t.footerLangLabel}</h4>
+            <h4>{t('footerLangLabel')}</h4>
             <div className="footer-lang-pills">
               {LANGUAGES.map((lang) => (
                 <button
                   type="button"
                   key={lang.code}
                   className={`chip-btn ${language === lang.code ? 'active-chip' : ''}`}
-                  onClick={() => changeLanguage(lang.code)}
+                  onClick={() => setLanguage(lang.code)}
                 >
                   {lang.label}
                 </button>
@@ -516,7 +522,7 @@ function App() {
             </div>
           </div>
         </div>
-        <span className="footer-copy">© 2026 Gram Sathi AI • Karnataka Rural Digital Platform</span>
+        <span className="footer-copy">{t('footerCopyright')}</span>
       </footer>
 
       {/* Persistent Floating AI Assistant Button */}
@@ -524,10 +530,10 @@ function App() {
         type="button"
         className="floating-ai-btn no-print"
         onClick={() => setAssistantOpen(true)}
-        aria-label={t.openAssistantBtn}
+        aria-label={t('openAssistantBtn')}
       >
         <Bot size={22} />
-        <span>{t.askAiFab}</span>
+        <span>{t('askAiFab')}</span>
       </button>
 
       <AssistantDrawer
@@ -541,6 +547,7 @@ function App() {
         <AuthModal
           onClose={() => setAuthModalOpen(false)}
           language={language}
+          onLogout={handleLogout}
         />
       )}
     </div>

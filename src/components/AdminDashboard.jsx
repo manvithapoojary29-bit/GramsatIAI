@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft, ShieldCheck, Users, MessageSquareWarning, ShoppingBasket,
-  Database, Cpu, Activity, LoaderCircle, Lock
+  Database, Cpu, Activity, LoaderCircle, Lock, LogOut
 } from 'lucide-react';
 import { apiGet, apiPatch } from '../utils/api';
-import { pickLang } from '../utils/i18n';
+import { formatDistrict } from '../i18n';
+import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 
 const COMPLAINT_STATUSES = ['Submitted', 'Under Review', 'In Progress', 'Resolved', 'Rejected'];
 
-export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' }) {
-  const { user, session, isAdmin } = useAuth();
+export default function AdminDashboard({ onBack, onRequireAuth, onLogout }) {
+  const { user, session, isAdmin, signOut } = useAuth();
+  const { language, t } = useLanguage();
   const [tab, setTab] = useState('overview');
   const [overview, setOverview] = useState(null);
   const [systemStatus, setSystemStatus] = useState(null);
@@ -29,13 +31,25 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
       if (session?.access_token) {
         const data = await apiGet('/api/admin/overview', session.access_token);
         setOverview(data);
+      } else {
+        setOverview(null);
       }
     } catch (err) {
+      setOverview(null);
       setError(err.message);
     } finally {
       setLoading(false);
     }
   }, [session?.access_token]);
+
+  async function handleAdminLogout() {
+    if (onLogout) {
+      await onLogout();
+    } else {
+      await signOut();
+      onBack?.();
+    }
+  }
 
   useEffect(() => {
     loadDashboard();
@@ -55,7 +69,12 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
         },
         session.access_token
       );
-      setStatusNotice(`Updated ${complaint.reference_number} -> ${newStatus}`);
+      setStatusNotice(
+        t('adminPanel.complaintUpdatedMsg', {
+          ref: complaint.reference_number,
+          status: t(`complaints.statuses.${newStatus}`) || newStatus,
+        })
+      );
       await loadDashboard();
     } catch (err) {
       setError(err.message);
@@ -71,7 +90,7 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
         { status: nextStatus },
         session.access_token
       );
-      setStatusNotice(`Listing "${listing.title}" marked ${nextStatus}.`);
+      setStatusNotice(t('adminPanel.listingModeratedMsg', { title: listing.title, status: nextStatus }));
       await loadDashboard();
     } catch (err) {
       setError(err.message);
@@ -82,13 +101,17 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
     return (
       <main className="module-page">
         <div className="module-topbar">
-          <button className="back-button" onClick={onBack}><ArrowLeft size={18} /> Back to Dashboard</button>
+          <button type="button" className="back-button" onClick={onBack}>
+            <ArrowLeft size={18} /> {t('backToDashboard')}
+          </button>
         </div>
         <section className="card-panel narrow-panel empty-box">
           <Lock size={34} />
-          <h2>Administrator Sign-In Required</h2>
-          <p>Sign in with an authorized administrator account to manage complaints, marketplace listings, and system status.</p>
-          <button type="button" className="primary-btn" onClick={() => onRequireAuth?.()}>Sign In</button>
+          <h2>{t('adminPanel.signInRequiredTitle')}</h2>
+          <p>{t('adminPanel.signInRequiredDesc')}</p>
+          <button type="button" className="primary-btn" onClick={() => onRequireAuth?.()}>
+            {t('signInRequiredBtn')}
+          </button>
         </section>
       </main>
     );
@@ -98,20 +121,20 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
     return (
       <main className="module-page">
         <div className="module-topbar">
-          <button className="back-button" onClick={onBack}><ArrowLeft size={18} /> Back to Dashboard</button>
+          <button type="button" className="back-button" onClick={onBack}>
+            <ArrowLeft size={18} /> {t('backToDashboard')}
+          </button>
         </div>
         <section className="card-panel narrow-panel">
           <div className="alert-error">
             <Lock size={18} />
             <div>
-              <strong>Access Restricted:</strong> {error}
+              <strong>{t('adminPanel.accessRestricted')}</strong> {error}
             </div>
           </div>
           <div className="detail-block mt-16">
-            <h4>How to Grant Admin Access</h4>
-            <p>
-              Run <code>update public.profiles set role = &apos;admin&apos; where id = &apos;{user.id}&apos;;</code> in your Supabase SQL Editor, or add <code>ADMIN_EMAILS={user.email}</code> to <code>.env.local</code> and restart the backend server.
-            </p>
+            <h4>{t('adminPanel.grantAccessTitle')}</h4>
+            <p>{t('adminPanel.grantAccessHelp')}</p>
           </div>
         </section>
       </main>
@@ -125,77 +148,95 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
   return (
     <main className="module-page">
       <div className="module-topbar">
-        <button className="back-button" onClick={onBack}>
-          <ArrowLeft size={18} /> {pickLang(language, { en: 'Back to Dashboard', kn: 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ', hi: 'डैशबोर्ड पर वापस जाएँ' })}
+        <button type="button" className="back-button" onClick={onBack}>
+          <ArrowLeft size={18} /> {t('backToDashboard')}
         </button>
-        <span className="farming-tag">
-          <ShieldCheck size={15} /> ADMIN CONTROL PANEL ({isAdmin ? 'DB Role' : overview?.adminVia || 'Verified'})
-        </span>
+        <div className="action-btn-group">
+          <span className="farming-tag">
+            <ShieldCheck size={15} />{' '}
+            {t('adminPanel.tag', { via: isAdmin ? 'DB Role' : overview?.adminVia || 'Verified' })}
+          </span>
+          {(isAdmin || overview) && (
+            <button type="button" className="back-button" onClick={handleAdminLogout}>
+              <LogOut size={16} /> {t('adminLogout')}
+            </button>
+          )}
+        </div>
       </div>
 
       <section className="module-heading">
         <span className="service-icon green big-icon"><ShieldCheck size={32} /></span>
-        <p className="eyebrow">{pickLang(language, { en: 'ADMINISTRATOR DASHBOARD', kn: 'ನಿರ್ವಾಹಕ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್', hi: 'प्रशासन डैशबोर्ड' })}</p>
-        <h1>{pickLang(language, { en: 'Gram Sathi Platform Management & Audit', kn: 'ಗ್ರಾಮ ಸಾಥಿ ವೇದಿಕೆ ನಿರ್ವಹಣೆ', hi: 'ग्राम साथी मंच प्रबंधन व ऑडिट' })}</h1>
-        <p>Manage citizen complaint workflows, moderate marketplace listings, inspect datasets/ML models, and verify system health.</p>
+        <p className="eyebrow">{t('adminPanel.eyebrow')}</p>
+        <h1>{t('adminPanel.title')}</h1>
+        <p>{t('adminPanel.sub')}</p>
       </section>
 
       {statusNotice && <div className="alert-success center-alert">{statusNotice}</div>}
       {error && <div className="alert-error center-alert">{error}</div>}
 
       <div className="tab-pills center-tabs">
-        <button type="button" className={tab === 'overview' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('overview')}>Overview & Health</button>
-        <button type="button" className={tab === 'complaints' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('complaints')}>Complaints ({complaints.length})</button>
-        <button type="button" className={tab === 'marketplace' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('marketplace')}>Marketplace ({listings.length})</button>
-        <button type="button" className={tab === 'users' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('users')}>Users ({profiles.length})</button>
+        <button type="button" className={tab === 'overview' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('overview')}>
+          {t('adminPanel.tabOverview')}
+        </button>
+        <button type="button" className={tab === 'complaints' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('complaints')}>
+          {t('adminPanel.tabComplaints', { count: complaints.length })}
+        </button>
+        <button type="button" className={tab === 'marketplace' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('marketplace')}>
+          {t('adminPanel.tabMarketplace', { count: listings.length })}
+        </button>
+        <button type="button" className={tab === 'users' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('users')}>
+          {t('adminPanel.tabUsers', { count: profiles.length })}
+        </button>
       </div>
 
       {loading ? (
-        <div className="center-state"><LoaderCircle className="spin" size={24} /> Loading admin telemetry...</div>
+        <div className="center-state">
+          <LoaderCircle className="spin" size={24} /> {t('adminPanel.loadingTelemetry')}
+        </div>
       ) : (
         <>
           {tab === 'overview' && (
             <div className="stack-list">
               <div className="stats-grid-4">
                 <div className="stat-box">
-                  <small><Users size={14} /> Registered Users</small>
+                  <small><Users size={14} /> {t('adminPanel.registeredUsers')}</small>
                   <strong>{profiles.length}</strong>
                 </div>
                 <div className="stat-box">
-                  <small><MessageSquareWarning size={14} /> Total Complaints</small>
+                  <small><MessageSquareWarning size={14} /> {t('adminPanel.totalComplaints')}</small>
                   <strong>{complaints.length}</strong>
                 </div>
                 <div className="stat-box">
-                  <small><ShoppingBasket size={14} /> Marketplace Listings</small>
+                  <small><ShoppingBasket size={14} /> {t('adminPanel.marketplaceListings')}</small>
                   <strong>{listings.length}</strong>
                 </div>
                 <div className="stat-box">
-                  <small><Database size={14} /> Schemes Loaded</small>
+                  <small><Database size={14} /> {t('adminPanel.schemesLoaded')}</small>
                   <strong>{overview?.schemesMeta?.total?.toLocaleString() || systemStatus?.schemesLoaded || 2066}</strong>
                 </div>
               </div>
 
               <div className="two-pane-layout">
                 <section className="card-panel">
-                  <h3><Cpu size={18} /> ML Models & Dataset Quality</h3>
+                  <h3><Cpu size={18} /> {t('adminPanel.mlQualityTitle')}</h3>
                   <div className="stack-list mt-12">
                     <div className="match-card">
-                      <strong>Crop Recommendation Model</strong>
-                      <p className="card-meta">K-Nearest Neighbours (k=5) • 2,200 clean records • 22 crops</p>
+                      <strong>{t('adminPanel.cropModelTitle')}</strong>
+                      <p className="card-meta">{t('adminPanel.cropModelMeta')}</p>
                     </div>
                     <div className="match-card">
-                      <strong>Soil Moisture Historical Analyzer</strong>
-                      <p className="card-meta">7,440 records • 30 Karnataka districts • Historical Jan–Sep 2020 only</p>
+                      <strong>{t('adminPanel.soilModelTitle')}</strong>
+                      <p className="card-meta">{t('adminPanel.soilModelMeta')}</p>
                     </div>
                     <div className="match-card">
-                      <strong>Complaint Classifier (Prototype)</strong>
+                      <strong>{t('adminPanel.complaintModelTitle')}</strong>
                       <p className="card-meta">
-                        {overview?.complaintModelInfo?.method} • {overview?.complaintModelInfo?.training_records || 1000} synthetic EN/KN records •{' '}
-                        {overview?.complaintModelInfo?.synthetic_5fold_cv_accuracy}% synthetic 5-fold CV (not real-world validated)
+                        {overview?.complaintModelInfo?.method} • {overview?.complaintModelInfo?.training_records || 1000} •{' '}
+                        {overview?.complaintModelInfo?.synthetic_5fold_cv_accuracy}% CV
                       </p>
                     </div>
                     <div className="match-card">
-                      <strong>Government Schemes Verification Breakdown</strong>
+                      <strong>{t('adminPanel.schemesBreakdownTitle')}</strong>
                       <p className="card-meta">
                         {Object.entries(overview?.schemesMeta?.byVerification || {})
                           .map(([k, v]) => `${k}: ${v}`)
@@ -206,28 +247,28 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
                 </section>
 
                 <section className="card-panel">
-                  <h3><Activity size={18} /> System & Integration Status</h3>
+                  <h3><Activity size={18} /> {t('adminPanel.systemStatusTitle')}</h3>
                   <div className="stack-list mt-12">
                     <div className="bar-stat-row">
-                      <span>Backend API</span>
+                      <span>{t('adminPanel.backendApi')}</span>
                       <span className="badge badge-verified">{systemStatus?.backend}</span>
                     </div>
                     <div className="bar-stat-row">
-                      <span>Weather Live API (WEATHER_API_KEY)</span>
+                      <span>{t('adminPanel.weatherApi')}</span>
                       <span className={`badge ${systemStatus?.weatherConfigured ? 'badge-verified' : 'badge-warning'}`}>
-                        {systemStatus?.weatherConfigured ? 'Configured' : 'Not Configured'}
+                        {systemStatus?.weatherConfigured ? t('adminPanel.configured') : t('adminPanel.notConfigured')}
                       </span>
                     </div>
                     <div className="bar-stat-row">
-                      <span>Generative AI Provider</span>
+                      <span>{t('adminPanel.aiProvider')}</span>
                       <span className={`badge ${systemStatus?.aiStatus?.configured ? 'badge-verified' : 'badge-warning'}`}>
-                        {systemStatus?.aiStatus?.configured ? systemStatus.aiStatus.provider : 'Dataset Fallback'}
+                        {systemStatus?.aiStatus?.configured ? systemStatus.aiStatus.provider : t('adminPanel.datasetFallback')}
                       </span>
                     </div>
                     <div className="bar-stat-row">
-                      <span>Supabase Schema Migration</span>
+                      <span>{t('adminPanel.supabaseMigration')}</span>
                       <span className={`badge ${systemStatus?.supabase?.migrationApplied ? 'badge-verified' : 'badge-warning'}`}>
-                        {systemStatus?.supabase?.migrationApplied ? 'All Tables Ready' : 'Check Missing Tables'}
+                        {systemStatus?.supabase?.migrationApplied ? t('adminPanel.allTablesReady') : t('adminPanel.checkMissingTables')}
                       </span>
                     </div>
                   </div>
@@ -238,26 +279,32 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
 
           {tab === 'complaints' && (
             <section className="card-panel">
-              <h2>Complaints Status Management</h2>
+              <h2>{t('adminPanel.complaintsManageTitle')}</h2>
               {complaints.length === 0 ? (
-                <div className="empty-box">No complaints recorded yet.</div>
+                <div className="empty-box">{t('adminPanel.noComplaints')}</div>
               ) : (
                 <div className="stack-list mt-12">
                   {complaints.map((c) => (
                     <article className="match-card" key={c.id}>
                       <div className="card-top-badges">
                         <code>{c.reference_number}</code>
-                        <span className="badge badge-scope">{c.category}</span>
-                        <span className={`badge status-${c.status.toLowerCase().replace(/\s+/g, '-')}`}>{c.status}</span>
+                        <span className="badge badge-scope">{t(`complaints.categories.${c.category}`) || c.category}</span>
+                        <span className={`badge status-${c.status.toLowerCase().replace(/\s+/g, '-')}`}>
+                          {t(`complaints.statuses.${c.status}`) || c.status}
+                        </span>
                       </div>
                       <h3>{c.title}</h3>
-                      <p className="card-meta">{c.village}, {c.district} • Predicted: {c.predicted_category} {c.category_corrected ? '(Corrected by user)' : ''}</p>
+                      <p className="card-meta">
+                        {c.village}, {formatDistrict(c.district, language)} • {t('adminPanel.predictedPrefix')}:{' '}
+                        {t(`complaints.categories.${c.predicted_category}`) || c.predicted_category}{' '}
+                        {c.category_corrected ? t('adminPanel.correctedByUser') : ''}
+                      </p>
                       <p className="card-excerpt">{c.description}</p>
 
                       <div className="admin-action-bar">
                         <input
                           type="text"
-                          placeholder="Add department note..."
+                          placeholder={t('adminPanel.deptNotePh')}
                           value={noteEdits[c.id] ?? c.admin_notes ?? ''}
                           onChange={(e) => setNoteEdits({ ...noteEdits, [c.id]: e.target.value })}
                         />
@@ -265,7 +312,11 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
                           value={c.status}
                           onChange={(e) => handleUpdateComplaint(c, e.target.value)}
                         >
-                          {COMPLAINT_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
+                          {COMPLAINT_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {t(`complaints.statuses.${st}`) || st}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </article>
@@ -277,9 +328,9 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
 
           {tab === 'marketplace' && (
             <section className="card-panel">
-              <h2>Marketplace Listing Moderation</h2>
+              <h2>{t('adminPanel.marketplaceModTitle')}</h2>
               {listings.length === 0 ? (
-                <div className="empty-box">No marketplace listings found.</div>
+                <div className="empty-box">{t('adminPanel.noMarketplace')}</div>
               ) : (
                 <div className="stack-list mt-12">
                   {listings.map((l) => (
@@ -287,7 +338,7 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
                       <div>
                         <span className="badge badge-scope">{l.status}</span>
                         <h3>{l.title} — ₹{l.price}/{l.unit}</h3>
-                        <p className="card-meta">Seller: {l.seller_name} • {l.district}</p>
+                        <p className="card-meta">{t('marketplace.sellerLabel')}: {l.seller_name} • {formatDistrict(l.district, language)}</p>
                       </div>
                       <select value={l.status} onChange={(e) => handleModerateListing(l, e.target.value)}>
                         <option value="active">active</option>
@@ -304,14 +355,16 @@ export default function AdminDashboard({ onBack, onRequireAuth, language = 'en' 
 
           {tab === 'users' && (
             <section className="card-panel">
-              <h2>Registered Citizen Profiles</h2>
+              <h2>{t('adminPanel.usersTitle')}</h2>
               {profiles.length === 0 ? (
-                <div className="empty-box">No profiles found.</div>
+                <div className="empty-box">{t('adminPanel.noUsers')}</div>
               ) : (
                 <div className="stack-list mt-12">
                   {profiles.map((p) => (
                     <div className="bar-stat-row" key={p.id}>
-                      <span><strong>{p.full_name || 'Citizen'}</strong> • {p.district} • {p.preferred_language}</span>
+                      <span>
+                        <strong>{p.full_name || 'Citizen'}</strong> • {formatDistrict(p.district, language)} • {p.preferred_language}
+                      </span>
                       <span className="badge badge-scope">{p.role}</span>
                     </div>
                   ))}

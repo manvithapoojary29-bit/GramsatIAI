@@ -639,10 +639,11 @@ textarea:focus-visible {
 
 /* Smart Farming Specific */
 .guide-grid {
+  max-width: 1160px;
+  margin: 0 auto 20px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 14px;
-  margin-bottom: 20px;
 }
 
 .guide-item {
@@ -665,12 +666,13 @@ textarea:focus-visible {
 }
 
 .preset-bar {
+  max-width: 1160px;
+  margin: 0 auto 22px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  margin-bottom: 22px;
 }
 
 .preset-chips {
@@ -746,16 +748,33 @@ textarea:focus-visible {
   gap: 6px;
 }
 
-.field-label {
+.farming-field .field-label {
+  position: static;
+  transform: none;
+  bottom: auto;
+  left: auto;
+  z-index: auto;
   display: flex;
   align-items: center;
   gap: 7px;
   color: #45624b;
   font-size: 12px;
   font-weight: 800;
+  white-space: normal;
 }
 
-.field-label svg { color: #51905d; }
+.farming-field .field-label svg { color: #51905d; flex-shrink: 0; }
+
+.knn-explanation {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: #f2f9f1;
+  border: 1px solid #d5e8d4;
+  color: #285235;
+  font-size: 13px;
+  line-height: 1.55;
+}
 
 .field-input-wrap {
   display: flex;
@@ -1594,8 +1613,13 @@ textarea:focus-visible {
   line-height: 1.45;
 }
 
-.service-grid {
-  grid-template-columns: repeat(3, 1fr);
+.service-grid.service-grid-8 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.module-status {
+  margin-top: auto;
+  max-width: calc(100% - 28px);
 }
 
 .gold-eyebrow {
@@ -1749,14 +1773,75 @@ textarea:focus-visible {
   .platform-stats-grid { grid-template-columns: repeat(3, 1fr); }
   .trust-grid { grid-template-columns: repeat(2, 1fr); }
   .hero-modern { grid-template-columns: 1fr; }
+  .service-grid.service-grid-8 { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 860px) {
+  .navbar {
+    padding: 12px 5%;
+  }
+
+  .menu-toggle {
+    display: block;
+  }
+
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: 78px;
+    left: 0;
+    right: 0;
+    padding: 18px 20px;
+    background: white;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    box-shadow: 0 12px 24px #183c2518;
+    border-top: 1px solid #e6eee5;
+    z-index: 20;
+  }
+
+  .nav-links.open {
+    display: flex;
+  }
+
+  .nav-action-link {
+    padding: 8px 4px;
+    justify-content: flex-start;
+  }
+
+  .lang-select-wrap {
+    justify-content: space-between;
+  }
+
+  .lang-select-wrap select {
+    flex: 1;
+  }
+
+  .auth-nav-btn {
+    justify-content: center;
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 44px 6%;
+  }
+
+  .hero-art {
+    height: 270px;
+  }
 }
 
 @media (max-width: 760px) {
-  .service-grid { grid-template-columns: 1fr 1fr; }
+  .service-grid, .service-grid.service-grid-8 { grid-template-columns: repeat(2, 1fr); }
   .platform-stats-grid { grid-template-columns: 1fr 1fr; }
   .trust-grid, .footer-grid, .hero-quick-grid { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 480px) {
-  .service-grid, .platform-stats-grid { grid-template-columns: 1fr; }
+@media (max-width: 520px) {
+  .service-grid, .service-grid.service-grid-8, .platform-stats-grid { grid-template-columns: 1fr; }
+  .hero h1 { font-size: 36px; }
+  .hero-actions { flex-direction: column; }
+  .hero-actions .primary-btn,
+  .hero-actions .secondary-btn { width: 100%; }
 }

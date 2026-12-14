@@ -2,88 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft, ShoppingBasket, Search, PlusCircle, Sparkles,
   Trash2, Edit3, MessageCircle, LoaderCircle, Image as ImageIcon,
-  X, MapPin, AlertTriangle
+  X, MapPin, AlertTriangle, Wrench
 } from 'lucide-react';
 import { apiGet, apiPost, isMissingTableError } from '../utils/api';
-import { KARNATAKA_DISTRICTS_LIST, pickLang } from '../utils/i18n';
+import { KARNATAKA_DISTRICTS_LIST, pickLang, formatDistrict } from '../i18n';
+import { useLanguage } from '../context/LanguageContext';
 import { MARKETPLACE_CATEGORY_GROUPS, DEMO_MARKETPLACE_LISTINGS } from '../data/ruralMarketplaceData';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../context/AuthContext';
-
-const UI = {
-  en: {
-    tag: '32 DEMO + LIVE SUPABASE LISTINGS',
-    eyebrow: 'RURAL MARKETPLACE',
-    title: 'Connect Farmers, Rural Sellers & Buyers',
-    sub: 'Explore Karnataka agricultural produce, livestock & dairy, farming inputs, and handmade village goods—with real Supabase listings kept clearly separate from demo data.',
-    demoNotice:
-      'Listings tagged DEMO DATA are illustrative Karnataka demonstration items and do NOT represent verified live market prices or active real sellers. Real seller listings submitted via Supabase are labelled LIVE LISTING.',
-    tabBrowse: 'Browse Products',
-    tabCreate: 'Add Product Listing',
-    tabSeller: 'Seller Dashboard',
-    tabBuyer: 'Buyer Inquiries',
-    searchPlaceholder: 'AI bilingual search (rice / ಅಕ್ಕಿ / चावल, ragi, coconut, manure)...',
-    allGroups: 'All Category Groups',
-    allSubs: 'All Subcategories',
-    allDistricts: 'All Districts',
-    sortNewest: 'Sort: Featured / Newest',
-    sortPriceAsc: 'Price: Low to High',
-    sortPriceDesc: 'Price: High to Low',
-    sourceAll: 'All (Live + 32 Demo)',
-    sourceLive: 'Live Supabase Listings Only',
-    sourceDemo: 'Demo Dataset Only (32)',
-    emptyTitle: 'No matching marketplace products found',
-    emptySub: 'Try clearing filters or post a live product listing using your citizen account.',
-  },
-  kn: {
-    tag: '32 ಡೆಮೊ + ನೈಜ ಸುಪಾಬೇಸ್ ಪಟ್ಟಿಗಳು',
-    eyebrow: 'ಗ್ರಾಮೀಣ ಮಾರುಕಟ್ಟೆ',
-    title: 'ರೈತರು, ಗ್ರಾಮೀಣ ಮಾರಾಟಗಾರರು ಮತ್ತು ಖರೀದಿದಾರರ ನೇರ ಸಂಪರ್ಕ',
-    sub: 'ಕರ್ನಾಟಕದ ಕೃಷಿ ಉತ್ಪನ್ನಗಳು, ಹೈನುಗಾರಿಕೆ, ಕೃಷಿ ಪರಿಕರಗಳು ಮತ್ತು ಕರಕುಶಲ ವಸ್ತುಗಳನ್ನು ಹುಡುಕಿ. ಡೆಮೊ ಡೇಟಾ ಮತ್ತು ನೈಜ ಪಟ್ಟಿಗಳನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ಪ್ರತ್ಯೇಕಿಸಲಾಗಿದೆ.',
-    demoNotice:
-      'DEMO DATA ಎಂದು ಗುರುತಿಸಲಾದ ಪಟ್ಟಿಗಳು ಮಾದರಿ ಪ್ರದರ್ಶನಕ್ಕೆ ಮಾತ್ರ—ಇವು ನೈಜ ಮಾರುಕಟ್ಟೆ ದರಗಳಲ್ಲ. ರೈತರು/ಬಳಕೆದಾರರು ಪ್ರಕಟಿಸಿದ ನೈಜ ಪಟ್ಟಿಗಳು LIVE LISTING ಎಂದು ತೋರಿಸಲ್ಪಡುತ್ತವೆ.',
-    tabBrowse: 'ಉತ್ಪನ್ನಗಳನ್ನು ನೋಡಿ',
-    tabCreate: 'ಉತ್ಪನ್ನ ಮಾರಾಟ ಮಾಡಿ',
-    tabSeller: 'ಮಾರಾಟಗಾರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
-    tabBuyer: 'ಖರೀದಿದಾರರ ವಿಚಾರಣೆಗಳು',
-    searchPlaceholder: 'ಅಕ್ಕಿ, ರಾಗಿ, ತೆಂಗಿನಕಾಯಿ, rice, manure ಹುಡುಕಿ...',
-    allGroups: 'ಎಲ್ಲಾ ಪ್ರಮುಖ ವರ್ಗಗಳು',
-    allSubs: 'ಎಲ್ಲಾ ಉಪ-ವರ್ಗಗಳು',
-    allDistricts: 'ಎಲ್ಲಾ ಜಿಲ್ಲೆಗಳು',
-    sortNewest: 'ಕ್ರಮ: ಹೊಸದು / ಪ್ರಮುಖ',
-    sortPriceAsc: 'ಬೆಲೆ: ಕಡಿಮೆಯಿಂದ ಹೆಚ್ಚು',
-    sortPriceDesc: 'ಬೆಲೆ: ಹೆಚ್ಚಿನಿಂದ ಕಡಿಮೆ',
-    sourceAll: 'ಎಲ್ಲಾ (ನೈಜ + 32 ಡೆಮೊ)',
-    sourceLive: 'ನೈಜ ಸುಪಾಬೇಸ್ ಪಟ್ಟಿಗಳು ಮಾತ್ರ',
-    sourceDemo: 'ಡೆಮೊ ಡೇಟಾಸೆಟ್ ಮಾತ್ರ (32)',
-    emptyTitle: 'ಹೊಂದಾಣಿಕೆಯ ಉತ್ಪನ್ನಗಳು ಕಂಡುಬಂದಿಲ್ಲ',
-    emptySub: 'ಫಿಲ್ಟರ್‌ಗಳನ್ನು ಬದಲಾಯಿಸಿ ಅಥವಾ ನಿಮ್ಮ ಖಾತೆಯಿಂದ ಹೊಸ ಪಟ್ಟಿ ಸೇರಿಸಿ.',
-  },
-  hi: {
-    tag: '32 डेमो + लाइव Supabase सूची',
-    eyebrow: 'ग्रामीण बाज़ार',
-    title: 'किसानों, ग्रामीण विक्रेताओं और खरीदारों को जोड़ें',
-    sub: 'कर्नाटक के कृषि उत्पाद, पशुपालन व डेयरी, कृषि संसाधन और हस्तशिल्प उत्पाद देखें। डेमो डेटा को लाइव सूची से स्पष्ट रूप से अलग रखा गया है।',
-    demoNotice:
-      'DEMO DATA चिह्नित उत्पाद केवल उदाहरण के लिए हैं और वास्तविक लाइव बाज़ार कीमतें नहीं हैं। उपयोगकर्ताओं द्वारा प्रकाशित वास्तविक उत्पाद LIVE LISTING के रूप में दिखते हैं।',
-    tabBrowse: 'उत्पाद देखें',
-    tabCreate: 'उत्पाद जोड़ें',
-    tabSeller: 'विक्रेता डैशबोर्ड',
-    tabBuyer: 'खरीदार पूछताछ',
-    searchPlaceholder: 'खोजें (rice / ಅಕ್ಕಿ / चावल, ragi, coconut, manure)...',
-    allGroups: 'सभी मुख्य श्रेणियाँ',
-    allSubs: 'सभी उप-श्रेणियाँ',
-    allDistricts: 'सभी जिले',
-    sortNewest: 'क्रम: नवीनतम',
-    sortPriceAsc: 'कीमत: कम से अधिक',
-    sortPriceDesc: 'कीमत: अधिक से कम',
-    sourceAll: 'सभी (लाइव + 32 डेमो)',
-    sourceLive: 'केवल लाइव Supabase सूची',
-    sourceDemo: 'केवल डेमो डेटासेट (32)',
-    emptyTitle: 'कोई उत्पाद नहीं मिला',
-    emptySub: 'फ़िल्टर बदलें या अपने खाते से नया उत्पाद जोड़ें।',
-  },
-};
 
 const EMPTY_FORM = {
   title: '',
@@ -98,9 +24,9 @@ const EMPTY_FORM = {
   status: 'active',
 };
 
-export default function Marketplace({ onBack, language = 'en', onRequireAuth }) {
+export default function Marketplace({ onBack, onRequireAuth, onOpenLocalServices }) {
   const { user, profile } = useAuth();
-  const ui = pickLang(language, UI);
+  const { language, t } = useLanguage();
 
   const [tab, setTab] = useState('browse');
   const [listings, setListings] = useState([]);
@@ -108,7 +34,6 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
   const [loading, setLoading] = useState(true);
   const [schemaNotice, setSchemaNotice] = useState('');
 
-  // Filters & Sorting
   const [q, setQ] = useState('');
   const [expandedTerms, setExpandedTerms] = useState([]);
   const [groupFilter, setGroupFilter] = useState('');
@@ -117,7 +42,6 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
   const [sourceMode, setSourceMode] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
 
-  // Create / Edit Form
   const [form, setForm] = useState({
     ...EMPTY_FORM,
     district: profile?.district || 'MYSORE',
@@ -131,7 +55,6 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
   const [formError, setFormError] = useState('');
   const [formNotice, setFormNotice] = useState('');
 
-  // Product Detail & Contact Modal
   const [selectedListing, setSelectedListing] = useState(null);
   const [inquiryMsg, setInquiryMsg] = useState('');
   const [buyerContact, setBuyerContact] = useState(profile?.phone || '');
@@ -147,9 +70,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
 
     if (error) {
       if (isMissingTableError(error)) {
-        setSchemaNotice(
-          'Live Supabase marketplace table is not initialized yet. Run supabase/migrations/001_initial_schema.sql in SQL Editor. Showing 32 DEMO DATA items below.'
-        );
+        setSchemaNotice(t('marketplace.schemaMissing'));
       }
       setListings([]);
     } else {
@@ -157,7 +78,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
       setListings(data || []);
     }
     setLoading(false);
-  }, []);
+  }, [t]);
 
   const fetchInquiries = useCallback(async () => {
     if (!user) {
@@ -215,7 +136,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
       if (q.trim()) {
         const hay = `${item.title} ${item.description} ${item.category} ${item.subcategory || ''} ${item.district} ${item.village}`.toLowerCase();
         const terms = expandedTerms.length > 0 ? expandedTerms : [q.trim().toLowerCase()];
-        if (!terms.some((t) => hay.includes(t))) return false;
+        if (!terms.some((term) => hay.includes(term))) return false;
       }
       return true;
     })
@@ -250,7 +171,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
     setFormNotice('');
 
     if (Number(form.quantity) <= 0 || Number(form.price) < 0) {
-      setFormError('Quantity must be greater than 0 and price cannot be negative.');
+      setFormError(t('marketplace.invalidQtyPrice'));
       return;
     }
 
@@ -268,7 +189,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
           .upload(filePath, imageFile, { upsert: true });
 
         if (uploadErr) {
-          throw new Error(`Image upload failed: ${uploadErr.message}`);
+          throw new Error(uploadErr.message);
         }
         const { data: pub } = supabase.storage
           .from('marketplace-images')
@@ -300,11 +221,11 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
           .eq('id', editingId)
           .eq('seller_id', user.id);
         if (error) throw error;
-        setFormNotice('Listing updated successfully.');
+        setFormNotice(t('marketplace.listingUpdated'));
       } else {
         const { error } = await supabase.from('marketplace_listings').insert(payload);
         if (error) throw error;
-        setFormNotice('Product listed in the live marketplace!');
+        setFormNotice(t('marketplace.listingPublished'));
       }
 
       setForm({ ...EMPTY_FORM, district: profile?.district || 'MYSORE' });
@@ -313,7 +234,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
       await fetchListings();
       setTab('seller');
     } catch (err) {
-      setFormError(err.message || 'Could not save listing.');
+      setFormError(err.message || t('marketplace.listingSaveErr'));
     } finally {
       setSaving(false);
     }
@@ -380,7 +301,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
         message: inquiryMsg.trim(),
       });
       if (error) throw error;
-      setInquiryNotice('Inquiry sent to seller! You can track it under Buyer Inquiries.');
+      setInquiryNotice(t('marketplace.inquirySentMsg'));
       setInquiryMsg('');
       fetchInquiries();
     } catch (err) {
@@ -393,11 +314,11 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
   return (
     <main className="module-page">
       <div className="module-topbar">
-        <button className="back-button" onClick={onBack}>
-          <ArrowLeft size={18} /> {pickLang(language, { en: 'Back to Dashboard', kn: 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ', hi: 'डैशबोर्ड पर वापस जाएँ' })}
+        <button type="button" className="back-button" onClick={onBack}>
+          <ArrowLeft size={18} /> {t('backToDashboard')}
         </button>
         <span className="farming-tag">
-          <ShoppingBasket size={15} /> {ui.tag}
+          <ShoppingBasket size={15} /> {t('marketplace.tag')}
         </span>
       </div>
 
@@ -405,30 +326,42 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
         <span className="service-icon red big-icon">
           <ShoppingBasket size={32} />
         </span>
-        <p className="eyebrow">{ui.eyebrow}</p>
-        <h1>{ui.title}</h1>
-        <p>{ui.sub}</p>
+        <p className="eyebrow">{t('marketplace.eyebrow')}</p>
+        <h1>{t('marketplace.title')}</h1>
+        <p>{t('marketplace.sub')}</p>
       </section>
 
       <div className="disclaimer-banner">
         <AlertTriangle size={18} />
-        <div>{ui.demoNotice}</div>
+        <div>{t('marketplace.demoNotice')}</div>
       </div>
+
+      {onOpenLocalServices && (
+        <div className="info-card-banner">
+          <div>
+            <strong><Wrench size={16} /> {t('localServicesNav')}</strong>
+            <p>{t('marketplace.localServicesBanner')}</p>
+          </div>
+          <button type="button" className="secondary-btn" onClick={onOpenLocalServices}>
+            <Wrench size={15} /> {t('marketplace.localServicesBtn')}
+          </button>
+        </div>
+      )}
 
       {schemaNotice && <div className="alert-warning center-alert">{schemaNotice}</div>}
 
       <div className="tab-pills center-tabs">
         <button type="button" className={tab === 'browse' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('browse')}>
-          <Search size={16} /> {ui.tabBrowse} ({filteredListings.length})
+          <Search size={16} /> {t('marketplace.tabBrowse')} ({filteredListings.length})
         </button>
         <button type="button" className={tab === 'create' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('create')}>
-          <PlusCircle size={16} /> {editingId ? 'Edit Listing' : ui.tabCreate}
+          <PlusCircle size={16} /> {editingId ? t('marketplace.tabEdit') : t('marketplace.tabCreate')}
         </button>
         <button type="button" className={tab === 'seller' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('seller')}>
-          {ui.tabSeller} ({myListings.length})
+          {t('marketplace.tabSeller')} ({myListings.length})
         </button>
         <button type="button" className={tab === 'buyer' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('buyer')}>
-          {ui.tabBuyer}
+          {t('marketplace.tabBuyer')}
         </button>
       </div>
 
@@ -441,7 +374,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder={ui.searchPlaceholder}
+                placeholder={t('marketplace.searchPlaceholder')}
               />
             </label>
             <div className="filter-selects">
@@ -449,53 +382,57 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
                 value={groupFilter}
                 onChange={(e) => { setGroupFilter(e.target.value); setSubFilter(''); }}
               >
-                <option value="">{ui.allGroups}</option>
+                <option value="">{t('marketplace.allGroups')}</option>
                 {MARKETPLACE_CATEGORY_GROUPS.map((g) => (
                   <option key={g.id} value={g.id}>{pickLang(language, g.label)}</option>
                 ))}
               </select>
 
               <select value={subFilter} onChange={(e) => setSubFilter(e.target.value)}>
-                <option value="">{ui.allSubs}</option>
+                <option value="">{t('marketplace.allSubs')}</option>
                 {availableSubcategories.map((sub) => (
                   <option key={sub} value={sub}>{sub}</option>
                 ))}
               </select>
 
               <select value={districtFilter} onChange={(e) => setDistrictFilter(e.target.value)}>
-                <option value="">{ui.allDistricts}</option>
-                {KARNATAKA_DISTRICTS_LIST.map((d) => <option key={d} value={d}>{d}</option>)}
+                <option value="">{t('marketplace.allDistricts')}</option>
+                {KARNATAKA_DISTRICTS_LIST.map((d) => (
+                  <option key={d} value={d}>{formatDistrict(d, language)}</option>
+                ))}
               </select>
 
               <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                <option value="newest">{ui.sortNewest}</option>
-                <option value="price_asc">{ui.sortPriceAsc}</option>
-                <option value="price_desc">{ui.sortPriceDesc}</option>
+                <option value="newest">{t('marketplace.sortNewest')}</option>
+                <option value="price_asc">{t('marketplace.sortPriceAsc')}</option>
+                <option value="price_desc">{t('marketplace.sortPriceDesc')}</option>
               </select>
 
               <select value={sourceMode} onChange={(e) => setSourceMode(e.target.value)}>
-                <option value="all">{ui.sourceAll}</option>
-                <option value="live">{ui.sourceLive}</option>
-                <option value="demo">{ui.sourceDemo}</option>
+                <option value="all">{t('marketplace.sourceAll')}</option>
+                <option value="live">{t('marketplace.sourceLive')}</option>
+                <option value="demo">{t('marketplace.sourceDemo')}</option>
               </select>
             </div>
           </section>
 
           {expandedTerms.length > 1 && (
             <p className="results-count">
-              Multilingual search expanded to: {expandedTerms.join(', ')}
+              {t('marketplace.expandedSearch', { terms: expandedTerms.join(', ') })}
             </p>
           )}
 
           {loading ? (
-            <div className="center-state"><LoaderCircle className="spin" size={24} /> Loading marketplace listings...</div>
+            <div className="center-state">
+              <LoaderCircle className="spin" size={24} /> {t('marketplace.loadingListings')}
+            </div>
           ) : filteredListings.length === 0 ? (
             <div className="empty-box">
               <ShoppingBasket size={36} />
-              <h3>{ui.emptyTitle}</h3>
-              <p>{ui.emptySub}</p>
+              <h3>{t('marketplace.emptyTitle')}</h3>
+              <p>{t('marketplace.emptySub')}</p>
               <button type="button" className="primary-btn" onClick={() => setTab('create')}>
-                <PlusCircle size={17} /> {ui.tabCreate}
+                <PlusCircle size={17} /> {t('marketplace.tabCreate')}
               </button>
             </div>
           ) : (
@@ -513,21 +450,26 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
                   <div className="card-top-badges">
                     <span className="badge badge-scope">{item.subcategory || item.category}</span>
                     {item.isDemo ? (
-                      <span className="badge badge-warning">DEMO DATA</span>
+                      <span className="badge badge-warning">{t('marketplace.demoBadge')}</span>
                     ) : (
-                      <span className="badge badge-verified">LIVE LISTING</span>
+                      <span className="badge badge-verified">{t('marketplace.liveBadge')}</span>
                     )}
                     <span className="price-tag">₹{Number(item.price).toLocaleString('en-IN')} / {item.unit}</span>
                   </div>
                   <h3>{item.title}</h3>
                   <p className="card-meta">
-                    <MapPin size={13} /> {item.village ? `${item.village}, ` : ''}{item.district} • Qty: {item.quantity} {item.unit}
+                    <MapPin size={13} /> {item.village ? `${item.village}, ` : ''}
+                    {formatDistrict(item.district, language)} • {t('marketplace.qtyLabel')}: {item.quantity} {item.unit}
                     {item.availability ? ` • ${item.availability}` : ''}
                   </p>
                   <p className="card-excerpt">{item.description.slice(0, 125)}...</p>
                   <div className="card-footer-actions">
-                    <button type="button" className="primary-btn btn-sm" onClick={() => { setSelectedListing(item); setInquiryNotice(''); }}>
-                      {pickLang(language, { en: 'View & Contact', kn: 'ವಿವರ ಮತ್ತು ಸಂಪರ್ಕ', hi: 'विवरण व संपर्क' })}
+                    <button
+                      type="button"
+                      className="primary-btn btn-sm"
+                      onClick={() => { setSelectedListing(item); setInquiryNotice(''); }}
+                    >
+                      {t('marketplace.viewAndContact')}
                     </button>
                   </div>
                 </article>
@@ -539,28 +481,30 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
 
       {tab === 'create' && (
         <section className="card-panel narrow-panel">
-          <h2>{editingId ? 'Edit Your Product Listing' : ui.tabCreate}</h2>
+          <h2>{editingId ? t('marketplace.editYourListing') : t('marketplace.tabCreate')}</h2>
 
           {!user ? (
             <div className="empty-box">
-              <p>Sign in with your citizen account to publish real listings in Supabase.</p>
-              <button type="button" className="primary-btn" onClick={() => onRequireAuth?.()}>Sign In</button>
+              <p>{t('marketplace.signInToList')}</p>
+              <button type="button" className="primary-btn" onClick={() => onRequireAuth?.()}>
+                {t('signInRequiredBtn')}
+              </button>
             </div>
           ) : (
             <form className="stack-form mt-12" onSubmit={handleSaveListing}>
               <div className="two-col-grid">
                 <label className="form-field">
-                  <span>Product Name</span>
+                  <span>{t('marketplace.productName')}</span>
                   <input
                     type="text"
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    placeholder="e.g., Organic Finger Millet (Ragi)"
+                    placeholder={t('marketplace.productNamePh')}
                     required
                   />
                 </label>
                 <label className="form-field">
-                  <span>Category Group</span>
+                  <span>{t('marketplace.categoryGroup')}</span>
                   <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
                     {MARKETPLACE_CATEGORY_GROUPS.map((g) => (
                       <option key={g.id} value={g.id}>{pickLang(language, g.label)}</option>
@@ -568,7 +512,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
                   </select>
                 </label>
                 <label className="form-field">
-                  <span>Available Quantity</span>
+                  <span>{t('marketplace.quantity')}</span>
                   <input
                     type="number"
                     min="0.1"
@@ -579,7 +523,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
                   />
                 </label>
                 <label className="form-field">
-                  <span>Unit</span>
+                  <span>{t('marketplace.unit')}</span>
                   <select value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>
                     <option value="kg">kg</option>
                     <option value="quintal">quintal</option>
@@ -590,47 +534,49 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
                   </select>
                 </label>
                 <label className="form-field">
-                  <span>Price (₹ per {form.unit})</span>
+                  <span>{t('marketplace.pricePerUnit', { unit: form.unit })}</span>
                   <input
                     type="number"
                     min="0"
                     step="any"
                     value={form.price}
                     onChange={(e) => setForm({ ...form, price: e.target.value })}
-                    placeholder="e.g., 45"
+                    placeholder={t('marketplace.pricePh')}
                     required
                   />
                 </label>
                 <label className="form-field">
-                  <span>Seller Contact (Phone / WhatsApp)</span>
+                  <span>{t('marketplace.sellerContact')}</span>
                   <input
                     type="text"
                     value={form.sellerContact}
                     onChange={(e) => setForm({ ...form, sellerContact: e.target.value })}
-                    placeholder="e.g., 98XXXXXXXX"
+                    placeholder={t('marketplace.sellerContactPh')}
                     required
                   />
                 </label>
                 <label className="form-field">
-                  <span>District</span>
+                  <span>{t('marketplace.district')}</span>
                   <select value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })}>
-                    {KARNATAKA_DISTRICTS_LIST.map((d) => <option key={d} value={d}>{d}</option>)}
+                    {KARNATAKA_DISTRICTS_LIST.map((d) => (
+                      <option key={d} value={d}>{formatDistrict(d, language)}</option>
+                    ))}
                   </select>
                 </label>
                 <label className="form-field">
-                  <span>Village / Town</span>
+                  <span>{t('marketplace.villageTown')}</span>
                   <input
                     type="text"
                     value={form.village}
                     onChange={(e) => setForm({ ...form, village: e.target.value })}
-                    placeholder="Village name"
+                    placeholder={t('marketplace.villagePh')}
                     required
                   />
                 </label>
               </div>
 
               <label className="form-field">
-                <span>Product Image (Uploaded to Supabase Storage)</span>
+                <span>{t('marketplace.productImage')}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -640,17 +586,17 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
 
               <div className="form-field">
                 <div className="label-with-action">
-                  <span>Product Description</span>
+                  <span>{t('marketplace.productDesc')}</span>
                   <button type="button" className="icon-chip-btn" onClick={generateAiDescription} disabled={generatingCopy}>
                     {generatingCopy ? <LoaderCircle className="spin" size={14} /> : <Sparkles size={14} />}
-                    AI Generate Description
+                    {t('marketplace.aiGenerateDesc')}
                   </button>
                 </div>
                 <textarea
                   rows={4}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Describe harvest quality, packaging, pickup availability..."
+                  placeholder={t('marketplace.productDescPh')}
                   required
                 />
               </div>
@@ -661,7 +607,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
               <div className="modal-actions-row">
                 <button type="submit" className="primary-btn" disabled={saving}>
                   {saving ? <LoaderCircle className="spin" size={17} /> : <PlusCircle size={17} />}
-                  {editingId ? 'Save Changes' : 'Publish Live Listing'}
+                  {editingId ? t('marketplace.saveChanges') : t('marketplace.publishListing')}
                 </button>
                 {editingId && (
                   <button
@@ -669,7 +615,7 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
                     className="secondary-btn"
                     onClick={() => { setEditingId(null); setForm(EMPTY_FORM); }}
                   >
-                    Cancel Edit
+                    {t('marketplace.cancelEdit')}
                   </button>
                 )}
               </div>
@@ -680,11 +626,11 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
 
       {tab === 'seller' && (
         <section className="card-panel">
-          <h2>{ui.tabSeller}</h2>
+          <h2>{t('marketplace.tabSeller')}</h2>
           {!user ? (
-            <div className="empty-box">Sign in to manage your live product listings and buyer inquiries.</div>
+            <div className="empty-box">{t('marketplace.sellerSignInEmpty')}</div>
           ) : myListings.length === 0 ? (
-            <div className="empty-box">You have not published any live listings yet.</div>
+            <div className="empty-box">{t('marketplace.sellerNoListings')}</div>
           ) : (
             <div className="stack-list mt-12">
               {myListings.map((item) => (
@@ -692,17 +638,19 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
                   <div>
                     <span className="badge badge-scope">{item.status}</span>
                     <h3>{item.title} — ₹{item.price}/{item.unit}</h3>
-                    <p className="card-meta">Qty: {item.quantity} {item.unit} • {item.village}, {item.district}</p>
+                    <p className="card-meta">
+                      {t('marketplace.qtyLabel')}: {item.quantity} {item.unit} • {item.village}, {formatDistrict(item.district, language)}
+                    </p>
                   </div>
                   <div className="action-btn-group">
                     <button type="button" className="secondary-btn btn-sm" onClick={() => toggleSoldStatus(item)}>
-                      {item.status === 'active' ? 'Mark Sold' : 'Mark Active'}
+                      {item.status === 'active' ? t('marketplace.markSold') : t('marketplace.markActive')}
                     </button>
                     <button type="button" className="secondary-btn btn-sm" onClick={() => startEdit(item)}>
-                      <Edit3 size={14} /> Edit
+                      <Edit3 size={14} /> {t('editBtn')}
                     </button>
                     <button type="button" className="danger-btn btn-sm" onClick={() => handleDeleteListing(item.id)}>
-                      <Trash2 size={14} /> Delete
+                      <Trash2 size={14} /> {t('deleteBtn')}
                     </button>
                   </div>
                 </div>
@@ -712,13 +660,13 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
 
           {user && inquiries.filter((i) => i.seller_id === user.id).length > 0 && (
             <>
-              <h3 className="mt-16">Incoming Buyer Inquiries</h3>
+              <h3 className="mt-16">{t('marketplace.incomingInquiries')}</h3>
               <div className="stack-list">
                 {inquiries
                   .filter((i) => i.seller_id === user.id)
                   .map((inq) => (
                     <div className="match-card" key={inq.id}>
-                      <strong>From: {inq.buyer_name} ({inq.buyer_contact})</strong>
+                      <strong>{t('marketplace.fromBuyer', { name: inq.buyer_name, contact: inq.buyer_contact })}</strong>
                       <p>{inq.message}</p>
                       <small className="muted-sm">{new Date(inq.created_at).toLocaleString()}</small>
                     </div>
@@ -731,18 +679,18 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
 
       {tab === 'buyer' && (
         <section className="card-panel">
-          <h2>{ui.tabBuyer}</h2>
+          <h2>{t('marketplace.tabBuyer')}</h2>
           {!user ? (
-            <div className="empty-box">Sign in to view your sent product inquiries.</div>
+            <div className="empty-box">{t('marketplace.buyerSignInEmpty')}</div>
           ) : inquiries.filter((i) => i.buyer_id === user.id).length === 0 ? (
-            <div className="empty-box">You have not contacted any live sellers yet.</div>
+            <div className="empty-box">{t('marketplace.buyerNoInquiries')}</div>
           ) : (
             <div className="stack-list mt-12">
               {inquiries
                 .filter((i) => i.buyer_id === user.id)
                 .map((inq) => (
                   <div className="match-card" key={inq.id}>
-                    <strong>Inquiry Status: {inq.status}</strong>
+                    <strong>{t('marketplace.inquiryStatus', { status: inq.status })}</strong>
                     <p>{inq.message}</p>
                     <small className="muted-sm">{new Date(inq.created_at).toLocaleString()}</small>
                   </div>
@@ -752,11 +700,10 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
         </section>
       )}
 
-      {/* Listing Detail Modal */}
       {selectedListing && (
         <div className="modal-backdrop" onClick={() => setSelectedListing(null)}>
           <section className="module-modal wide-modal" onClick={(e) => e.stopPropagation()}>
-            <button className="modal-close" onClick={() => setSelectedListing(null)} aria-label="Close">
+            <button type="button" className="modal-close" onClick={() => setSelectedListing(null)} aria-label={t('close')}>
               <X size={20} />
             </button>
             {selectedListing.image_url && (
@@ -765,16 +712,18 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
             <div className="card-top-badges">
               <span className="badge badge-scope">{selectedListing.category}</span>
               {selectedListing.isDemo ? (
-                <span className="badge badge-warning">DEMO DATA</span>
+                <span className="badge badge-warning">{t('marketplace.demoBadge')}</span>
               ) : (
-                <span className="badge badge-verified">LIVE LISTING</span>
+                <span className="badge badge-verified">{t('marketplace.liveBadge')}</span>
               )}
               <span className="price-tag">₹{Number(selectedListing.price).toLocaleString('en-IN')} / {selectedListing.unit}</span>
             </div>
             <h2>{selectedListing.title}</h2>
             <p className="card-meta">
-              Seller: {selectedListing.seller_name} {selectedListing.seller_type ? `(${selectedListing.seller_type})` : ''} •{' '}
-              {selectedListing.village}, {selectedListing.district} • Qty: {selectedListing.quantity} {selectedListing.unit}
+              {t('marketplace.sellerLabel')}: {selectedListing.seller_name}{' '}
+              {selectedListing.seller_type ? `(${selectedListing.seller_type})` : ''} •{' '}
+              {selectedListing.village}, {formatDistrict(selectedListing.district, language)} • {t('marketplace.qtyLabel')}:{' '}
+              {selectedListing.quantity} {selectedListing.unit}
             </p>
             <p className="detail-text mt-12">{selectedListing.description}</p>
 
@@ -782,36 +731,37 @@ export default function Marketplace({ onBack, language = 'en', onRequireAuth }) 
               <div className="alert-warning mt-16">
                 <AlertTriangle size={18} />
                 <div>
-                  <strong>Demonstration Listing Only:</strong> This sample entry is part of the 32-item Karnataka demonstration catalogue (`src/data/ruralMarketplaceData.js`). It does not have a live seller account or verified real-time price.
+                  <strong>{t('marketplace.demoDetailWarningTitle')}</strong>{' '}
+                  {t('marketplace.demoDetailWarningBody')}
                 </div>
               </div>
             ) : (
               <>
                 <div className="module-info">
-                  <strong>Seller Contact</strong>
+                  <strong>{t('marketplace.sellerContactTitle')}</strong>
                   <span>{selectedListing.seller_contact}</span>
                 </div>
 
                 <form className="stack-form mt-16" onSubmit={sendInquiry}>
-                  <h4><MessageCircle size={16} /> Contact Seller</h4>
+                  <h4><MessageCircle size={16} /> {t('marketplace.contactSellerTitle')}</h4>
                   <input
                     type="text"
                     value={buyerContact}
                     onChange={(e) => setBuyerContact(e.target.value)}
-                    placeholder="Your phone number or email"
+                    placeholder={t('marketplace.buyerContactPh')}
                     required
                   />
                   <textarea
                     rows={2}
                     value={inquiryMsg}
                     onChange={(e) => setInquiryMsg(e.target.value)}
-                    placeholder="e.g., Interested in purchasing 25 kg—is pickup available tomorrow?"
+                    placeholder={t('marketplace.inquiryMsgPh')}
                     required
                   />
                   {inquiryNotice && <div className="alert-success">{inquiryNotice}</div>}
                   <button type="submit" className="primary-btn" disabled={sendingInquiry}>
                     {sendingInquiry ? <LoaderCircle className="spin" size={16} /> : null}
-                    Send Message
+                    {t('marketplace.sendMessageBtn')}
                   </button>
                 </form>
               </>

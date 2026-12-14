@@ -4,48 +4,10 @@ import {
   AlertTriangle, LoaderCircle, FileCheck2, Lock, BarChart3
 } from 'lucide-react';
 import { apiGet, apiPost, isMissingTableError } from '../utils/api';
-import { KARNATAKA_DISTRICTS_LIST, pickLang } from '../utils/i18n';
+import { KARNATAKA_DISTRICTS_LIST, formatDistrict } from '../i18n';
+import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../context/AuthContext';
-
-const UI = {
-  en: {
-    back: 'Back to Dashboard',
-    tag: 'PRIVATE RLS + PROTOTYPE ML CLASSIFIER',
-    eyebrow: 'COMPLAINTS & GRIEVANCES',
-    title: 'Register & Track Citizen Grievances',
-    sub: 'Submit village issues in English, Kannada, or Hindi, confirm the prototype AI category suggestion, and track resolution privately.',
-    tabRegister: 'Register Complaint',
-    tabTrack: 'Track by Reference ID',
-    tabAnalytics: 'Anonymous Analytics',
-    formTitle: 'Complaint Registration Form',
-    submitBtn: 'Submit Private Complaint',
-  },
-  kn: {
-    back: 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ',
-    tag: 'ಖಾಸಗಿ ನಾಗರಿಕ ದೂರು ವ್ಯವಸ್ಥೆ',
-    eyebrow: 'ದೂರುಗಳು ಮತ್ತು ಕುಂದುಕೊರತೆಗಳು',
-    title: 'ಗ್ರಾಮದ ಸಮಸ್ಯೆಯನ್ನು ದಾಖಲಿಸಿ ಮತ್ತು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',
-    sub: 'ಕನ್ನಡ, ಇಂಗ್ಲಿಷ್ ಅಥವಾ ಹಿಂದಿಯಲ್ಲಿ ದೂರು ದಾಖಲಿಸಿ. AI ವರ್ಗೀಕರಣ ಸಹಾಯ ಮತ್ತು ಗೌಪ್ಯ ಟ್ರ್ಯಾಕಿಂಗ್ ಸಂಖ್ಯೆ ಪಡೆಯಿರಿ.',
-    tabRegister: 'ಹೊಸ ದೂರು ದಾಖಲಿಸಿ',
-    tabTrack: 'ಸ್ಥಿತಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',
-    tabAnalytics: 'ಅಂಕಿಅಂಶಗಳು',
-    formTitle: 'ದೂರಿನ ವಿವರಗಳು',
-    submitBtn: 'ದೂರು ಸಲ್ಲಿಸಿ',
-  },
-  hi: {
-    back: 'डैशबोर्ड पर वापस जाएँ',
-    tag: 'निजी RLS + प्रोटोटाइप ML वर्गीकरण',
-    eyebrow: 'शिकायतें व निवारण',
-    title: 'नागरिक शिकायत दर्ज करें और ट्रैक करें',
-    sub: 'English, ಕನ್ನಡ या हिन्दी में गाँव की समस्या दर्ज करें, प्रोटोटाइप AI श्रेणी की पुष्टि करें और निजी रूप से स्थिति ट्रैक करें।',
-    tabRegister: 'नई शिकायत दर्ज करें',
-    tabTrack: 'संदर्भ संख्या से ट्रैक करें',
-    tabAnalytics: 'गोपनीय आँकड़े',
-    formTitle: 'शिकायत पंजीकरण फॉर्म',
-    submitBtn: 'निजी शिकायत जमा करें',
-  },
-};
 
 const CATEGORIES = [
   'Water Supply',
@@ -64,10 +26,9 @@ function generateReferenceNumber() {
   return `GS-${year}-${rand}`;
 }
 
-export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
+export default function Complaints({ onBack, onRequireAuth }) {
   const { user, profile } = useAuth();
-  const isKn = language === 'kn';
-  const ui = pickLang(language, UI);
+  const { language, t } = useLanguage();
 
   const [tab, setTab] = useState('register');
   const [title, setTitle] = useState('');
@@ -96,6 +57,10 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
   const [schemaNotice, setSchemaNotice] = useState('');
 
   useEffect(() => {
+    setComplaintLang(language);
+  }, [language]);
+
+  useEffect(() => {
     apiGet('/api/complaints/model-info').then(setModelInfo).catch(() => {});
     supabase.rpc('get_complaint_analytics').then(({ data, error }) => {
       if (!error && data) setAnalytics(data);
@@ -115,25 +80,27 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
       .then(({ data, error }) => {
         if (error) {
           if (isMissingTableError(error)) {
-            setSchemaNotice(
-              'Complaints tables are not initialized in Supabase yet. Run supabase/migrations/001_initial_schema.sql in Supabase SQL Editor.'
-            );
+            setSchemaNotice(t('complaints.migrationMissing'));
           }
           return;
         }
         setSchemaNotice('');
         setMyComplaints(data || []);
       });
-  }, [user, submittedRef]);
+  }, [user, submittedRef, t]);
+
+  function translateCategory(cat) {
+    return t(`complaints.categories.${cat}`) || cat;
+  }
+
+  function translateStatus(st) {
+    return t(`complaints.statuses.${st}`) || st;
+  }
 
   async function handleClassify() {
     const combined = `${title} ${description}`.trim();
     if (combined.length < 4) {
-      setSubmitError(
-        isKn
-          ? 'ವರ್ಗೀಕರಿಸಲು ದಯವಿಟ್ಟು ಕನಿಷ್ಠ 4 ಅಕ್ಷರಗಳ ದೂರಿನ ವಿವರ ಬರೆಯಿರಿ.'
-          : 'Please enter a title or description (at least 4 characters) before classifying.'
-      );
+      setSubmitError(t('complaints.minCharsClassify'));
       return;
     }
     setSubmitError('');
@@ -159,11 +126,7 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
       return;
     }
     if (title.trim().length < 4 || description.trim().length < 10) {
-      setSubmitError(
-        isKn
-          ? 'ದಯವಿಟ್ಟು ಕನಿಷ್ಠ 4 ಅಕ್ಷರಗಳ ಶೀರ್ಷಿಕೆ ಮತ್ತು 10 ಅಕ್ಷರಗಳ ವಿವರ ನಮೂದಿಸಿ.'
-          : 'Please provide a clear title (min 4 chars) and detailed description (min 10 chars).'
-      );
+      setSubmitError(t('complaints.minCharsSubmit'));
       return;
     }
 
@@ -206,9 +169,7 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
 
       if (insertErr) {
         if (isMissingTableError(insertErr)) {
-          throw new Error(
-            'Supabase complaints table is not created yet. Run supabase/migrations/001_initial_schema.sql in Supabase SQL Editor.'
-          );
+          throw new Error(t('complaints.migrationMissing'));
         }
         throw insertErr;
       }
@@ -231,7 +192,7 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
         if (data) setAnalytics(data);
       });
     } catch (err) {
-      setSubmitError(err.message || 'Could not submit complaint.');
+      setSubmitError(err.message || t('complaints.submitFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -250,16 +211,12 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
       });
       if (error) {
         if (isMissingTableError(error)) {
-          throw new Error('Tracking RPC not initialized yet—apply supabase/migrations/001_initial_schema.sql.');
+          throw new Error(t('complaints.trackingRpcMissing'));
         }
         throw error;
       }
       if (!data) {
-        setTrackError(
-          isKn
-            ? 'ಈ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಗೆ ಯಾವುದೇ ದೂರು ಕಂಡುಬಂದಿಲ್ಲ.'
-            : 'No complaint found with that reference number.'
-        );
+        setTrackError(t('complaints.trackNotFound'));
       } else {
         setTracked(data);
       }
@@ -273,11 +230,11 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
   return (
     <main className="module-page">
       <div className="module-topbar">
-        <button className="back-button" onClick={onBack}>
-          <ArrowLeft size={18} /> {ui.back}
+        <button type="button" className="back-button" onClick={onBack}>
+          <ArrowLeft size={18} /> {t('backToDashboard')}
         </button>
         <span className="farming-tag">
-          <Lock size={15} /> {ui.tag}
+          <Lock size={15} /> {t('complaints.tag')}
         </span>
       </div>
 
@@ -285,17 +242,16 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
         <span className="service-icon blue big-icon">
           <MessageSquareWarning size={32} />
         </span>
-        <p className="eyebrow">{ui.eyebrow}</p>
-        <h1>{ui.title}</h1>
-        <p>{ui.sub}</p>
+        <p className="eyebrow">{t('complaints.eyebrow')}</p>
+        <h1>{t('complaints.title')}</h1>
+        <p>{t('complaints.sub')}</p>
       </section>
 
       <div className="disclaimer-banner">
         <AlertTriangle size={18} />
         <div>
-          <strong>{isKn ? 'ಪ್ರೋಟೋಟೈಪ್ AI ಸೂಚನೆ:' : 'Prototype Classifier & Privacy Notice:'}</strong>{' '}
-          {modelInfo?.note ||
-            'Category prediction uses a prototype Naive Bayes model trained on 1,000 synthetic EN/KN complaints (village_complaints.csv). It is not real-world validated—always verify or correct the category. Personal complaints are protected by Supabase RLS and never published publicly.'}
+          <strong>{t('complaints.noticeTitle')}</strong>{' '}
+          {language === 'en' && modelInfo?.note ? modelInfo.note : t('complaints.noticeDefault')}
         </div>
       </div>
 
@@ -303,33 +259,33 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
 
       <div className="tab-pills center-tabs">
         <button type="button" className={tab === 'register' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('register')}>
-          <FileCheck2 size={16} /> {ui.tabRegister}
+          <FileCheck2 size={16} /> {t('complaints.tabRegister')}
         </button>
         <button type="button" className={tab === 'track' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('track')}>
-          <Search size={16} /> {ui.tabTrack}
+          <Search size={16} /> {t('complaints.tabTrack')}
         </button>
         <button type="button" className={tab === 'analytics' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('analytics')}>
-          <BarChart3 size={16} /> {ui.tabAnalytics}
+          <BarChart3 size={16} /> {t('complaints.tabAnalytics')}
         </button>
       </div>
 
       {tab === 'register' && (
         <div className="two-pane-layout">
           <form className="card-panel stack-form" onSubmit={handleSubmit}>
-            <h2>{ui.formTitle}</h2>
+            <h2>{t('complaints.formTitle')}</h2>
 
             {!user && (
               <div className="alert-warning">
-                {isKn ? 'ದೂರು ಸಲ್ಲಿಸಲು ದಯವಿಟ್ಟು ಲಾಗಿನ್ ಆಗಿ.' : 'Sign in required to submit private complaints.'}{' '}
+                {t('complaints.signInWarn')}{' '}
                 <button type="button" className="link-inline-btn" onClick={() => onRequireAuth?.()}>
-                  {isKn ? 'ಲಾಗಿನ್ ಮಾಡಿ' : 'Sign In Now'}
+                  {t('complaints.signInNow')}
                 </button>
               </div>
             )}
 
             <div className="two-col-grid">
               <label className="form-field">
-                <span>{isKn ? 'ಭಾಷೆ' : 'Complaint Language'}</span>
+                <span>{t('complaints.complaintLangLabel')}</span>
                 <select value={complaintLang} onChange={(e) => setComplaintLang(e.target.value)}>
                   <option value="en">English</option>
                   <option value="kn">ಕನ್ನಡ (Kannada)</option>
@@ -338,37 +294,33 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
               </label>
 
               <label className="form-field">
-                <span>{isKn ? 'ಜಿಲ್ಲೆ' : 'Karnataka District'}</span>
+                <span>{t('complaints.districtLabel')}</span>
                 <select value={district} onChange={(e) => setDistrict(e.target.value)}>
                   {KARNATAKA_DISTRICTS_LIST.map((d) => (
-                    <option key={d} value={d}>{d}</option>
+                    <option key={d} value={d}>{formatDistrict(d, language)}</option>
                   ))}
                 </select>
               </label>
             </div>
 
             <label className="form-field">
-              <span>{isKn ? 'ದೂರಿನ ಶೀರ್ಷಿಕೆ' : 'Complaint Title'}</span>
+              <span>{t('complaints.titleLabel')}</span>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={complaintLang === 'kn' ? 'ಉದಾ: ಕುಡಿಯುವ ನೀರಿನ ಪೈಪ್ ಒಡೆದಿದೆ' : 'e.g., Drinking water pipeline broken near Ward 2'}
+                placeholder={complaintLang === 'kn' ? t('complaints.titlePhKn') : t('complaints.titlePhEn')}
                 required
               />
             </label>
 
             <label className="form-field">
-              <span>{isKn ? 'ವಿವರವಾದ ವಿವರಣೆ (ಇಂಗ್ಲಿಷ್ ಅಥವಾ ಕನ್ನಡ)' : 'Detailed Description (English or Kannada)'}</span>
+              <span>{t('complaints.descLabel')}</span>
               <textarea
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder={
-                  complaintLang === 'kn'
-                    ? 'ನಮ್ಮ ಗ್ರಾಮದಲ್ಲಿ 4 ದಿನಗಳಿಂದ ನೀರು ಬರುತ್ತಿಲ್ಲ...'
-                    : 'Describe the problem, how many households are affected, and exact landmark...'
-                }
+                placeholder={complaintLang === 'kn' ? t('complaints.descPhKn') : t('complaints.descPhEn')}
                 required
               />
             </label>
@@ -377,17 +329,18 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
               <div className="ai-classify-row">
                 <button type="button" className="secondary-btn" onClick={handleClassify} disabled={classifying}>
                   {classifying ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={16} />}
-                  {isKn ? 'AI ನಿಂದ ವರ್ಗ ಊಹಿಸಿ' : 'Auto-Classify with AI'}
+                  {t('complaints.autoClassifyBtn')}
                 </button>
-                <span className="muted-sm">
-                  {isKn ? 'ನಂತರ ನೀವು ವರ್ಗವನ್ನು ಬದಲಾಯಿಸಬಹುದು' : 'You can review & correct the prediction'}
-                </span>
+                <span className="muted-sm">{t('complaints.classifyHint')}</span>
               </div>
 
               {aiPrediction && (
                 <div className="prediction-mini">
                   <strong>
-                    Predicted: {aiPrediction.predicted_category} ({aiPrediction.confidence}% model confidence)
+                    {t('complaints.predictedLine', {
+                      category: translateCategory(aiPrediction.predicted_category),
+                      confidence: aiPrediction.confidence,
+                    })}
                   </strong>
                   <small>{aiPrediction.prototype_notice}</small>
                 </div>
@@ -395,44 +348,44 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
             </div>
 
             <label className="form-field">
-              <span>{isKn ? 'ದೂರಿನ ವರ್ಗ (ತಪ್ಪಾಗಿದ್ದರೆ ಬದಲಾಯಿಸಿ)' : 'Confirmed Complaint Category'}</span>
+              <span>{t('complaints.categoryLabel')}</span>
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
                 {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{translateCategory(c)}</option>
                 ))}
               </select>
             </label>
 
             <div className="two-col-grid">
               <label className="form-field">
-                <span>{isKn ? 'ಗ್ರಾಮ' : 'Village / Ward'}</span>
+                <span>{t('complaints.villageLabel')}</span>
                 <input
                   type="text"
                   value={village}
                   onChange={(e) => setVillage(e.target.value)}
-                  placeholder="Village name"
+                  placeholder={t('complaints.villagePh')}
                   required
                 />
               </label>
 
               <label className="form-field">
-                <span>{isKn ? 'ತಾಲೂಕು' : 'Taluk (Optional)'}</span>
+                <span>{t('complaints.talukLabel')}</span>
                 <input
                   type="text"
                   value={taluk}
                   onChange={(e) => setTaluk(e.target.value)}
-                  placeholder="Taluk name"
+                  placeholder={t('complaints.talukPh')}
                 />
               </label>
             </div>
 
             <label className="form-field">
-              <span>{isKn ? 'ಸ್ಥಳದ ಗುರುತು' : 'Specific Landmark / Location Details'}</span>
+              <span>{t('complaints.landmarkLabel')}</span>
               <input
                 type="text"
                 value={locationDetails}
                 onChange={(e) => setLocationDetails(e.target.value)}
-                placeholder="e.g., Near Government High School gate"
+                placeholder={t('complaints.landmarkPh')}
               />
             </label>
 
@@ -442,28 +395,28 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
               <div className="alert-success">
                 <CheckCircle2 size={18} />
                 <div>
-                  <strong>{isKn ? 'ದೂರು ಯಶಸ್ವಿಯಾಗಿ ದಾಖಲಾಗಿದೆ!' : 'Complaint Registered!'}</strong> Reference ID:{' '}
-                  <code>{submittedRef}</code>. Save this number to track status anytime.
+                  <strong>{t('complaints.registeredTitle')}</strong>{' '}
+                  {t('complaints.registeredMsg', { ref: submittedRef })}
                 </div>
               </div>
             )}
 
             <button type="submit" className="primary-btn full-width" disabled={submitting}>
               {submitting ? <LoaderCircle className="spin" size={18} /> : <FileCheck2 size={18} />}
-              {isKn ? 'ದೂರು ಸಲ್ಲಿಸಿ' : 'Submit Private Complaint'}
+              {t('complaints.submitBtn')}
             </button>
           </form>
 
           <section className="card-panel">
-            <h2>{isKn ? 'ನನ್ನ ದೂರುಗಳು' : 'My Submitted Complaints'}</h2>
+            <h2>{t('complaints.myComplaintsTitle')}</h2>
             {!user ? (
               <div className="empty-box">
                 <Lock size={28} />
-                <p>{isKn ? 'ನಿಮ್ಮ ದೂರುಗಳನ್ನು ನೋಡಲು ಲಾಗಿನ್ ಆಗಿ.' : 'Sign in to view your private complaint history.'}</p>
+                <p>{t('complaints.myComplaintsSignIn')}</p>
               </div>
             ) : myComplaints.length === 0 ? (
               <div className="empty-box">
-                <p>{isKn ? 'ನೀವು ಇನ್ನೂ ಯಾವುದೇ ದೂರು ದಾಖಲಿಸಿಲ್ಲ.' : 'You have not filed any complaints yet.'}</p>
+                <p>{t('complaints.myComplaintsEmpty')}</p>
               </div>
             ) : (
               <div className="stack-list">
@@ -471,15 +424,23 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
                   <article className="match-card" key={c.id}>
                     <div className="card-top-badges">
                       <code>{c.reference_number}</code>
-                      <span className={`badge status-${c.status.toLowerCase().replace(/\s+/g, '-')}`}>{c.status}</span>
+                      <span className={`badge status-${c.status.toLowerCase().replace(/\s+/g, '-')}`}>
+                        {translateStatus(c.status)}
+                      </span>
                     </div>
                     <h3>{c.title}</h3>
-                    <p className="card-meta">{c.category} • {c.village}, {c.district}</p>
+                    <p className="card-meta">
+                      {translateCategory(c.category)} • {c.village}, {formatDistrict(c.district, language)}
+                    </p>
                     <p className="card-excerpt">{c.description}</p>
                     {c.admin_notes && (
-                      <p className="admin-note-line"><strong>Official Note:</strong> {c.admin_notes}</p>
+                      <p className="admin-note-line">
+                        <strong>{t('complaints.officialNote')}</strong> {c.admin_notes}
+                      </p>
                     )}
-                    <small className="muted-sm">Submitted {new Date(c.created_at).toLocaleDateString()}</small>
+                    <small className="muted-sm">
+                      {t('complaints.submittedOn', { date: new Date(c.created_at).toLocaleDateString() })}
+                    </small>
                   </article>
                 ))}
               </div>
@@ -490,24 +451,20 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
 
       {tab === 'track' && (
         <section className="card-panel narrow-panel">
-          <h2>{isKn ? 'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯಿಂದ ದೂರು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ' : 'Track Complaint Status'}</h2>
-          <p className="muted-sm">
-            {isKn
-              ? 'ಗೌಪ್ಯತೆಗಾಗಿ, ಸ್ಥಿತಿ ಮತ್ತು ವರ್ಗ ಮಾತ್ರ ತೋರಿಸಲಾಗುತ್ತದೆ (ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ ತೋರಿಸಲಾಗುವುದಿಲ್ಲ).'
-              : 'For citizen privacy, only non-personal status progress and category are displayed.'}
-          </p>
+          <h2>{t('complaints.trackTitle')}</h2>
+          <p className="muted-sm">{t('complaints.trackPrivacy')}</p>
 
           <form className="inline-search-form" onSubmit={handleTrack}>
             <input
               type="text"
               value={trackRef}
               onChange={(e) => setTrackRef(e.target.value)}
-              placeholder="Enter Reference ID (e.g., GS-2026-AB12CD)"
+              placeholder={t('complaints.trackPh')}
               required
             />
             <button type="submit" className="primary-btn" disabled={tracking}>
               {tracking ? <LoaderCircle className="spin" size={17} /> : <Search size={17} />}
-              {isKn ? 'ಹುಡುಕಿ' : 'Track'}
+              {t('complaints.trackBtn')}
             </button>
           </form>
 
@@ -518,20 +475,24 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
               <div className="card-top-badges">
                 <code>{tracked.reference_number}</code>
                 <span className={`badge status-${tracked.status.toLowerCase().replace(/\s+/g, '-')}`}>
-                  {tracked.status}
+                  {translateStatus(tracked.status)}
                 </span>
               </div>
               <h3>{tracked.title}</h3>
-              <p className="card-meta">{tracked.category} • {tracked.district}</p>
+              <p className="card-meta">
+                {translateCategory(tracked.category)} • {formatDistrict(tracked.district, language)}
+              </p>
               {tracked.admin_notes && (
-                <div className="alert-success"><strong>Department Note:</strong> {tracked.admin_notes}</div>
+                <div className="alert-success">
+                  <strong>{t('complaints.deptNote')}</strong> {tracked.admin_notes}
+                </div>
               )}
 
-              <h4>Status History</h4>
+              <h4>{t('complaints.statusHistory')}</h4>
               <ul className="timeline-list">
                 {(tracked.history || []).map((h, idx) => (
                   <li key={idx}>
-                    <strong>{h.new_status}</strong> — {h.note || 'Status updated'}{' '}
+                    <strong>{translateStatus(h.new_status)}</strong> — {h.note || t('complaints.statusUpdatedDefault')}{' '}
                     <small>({new Date(h.created_at).toLocaleString()})</small>
                   </li>
                 ))}
@@ -543,26 +504,24 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
 
       {tab === 'analytics' && (
         <section className="card-panel">
-          <h2>{isKn ? 'ಸಾರ್ವಜನಿಕ ಅನಾಮಧೇಯ ದೂರು ವಿಶ್ಲೇಷಣೆ' : 'Anonymous Complaint Analytics & Prototype Model Info'}</h2>
-          <p className="muted-sm">
-            Aggregated counts only—no personal complaint text or citizen identities are exposed.
-          </p>
+          <h2>{t('complaints.analyticsTitle')}</h2>
+          <p className="muted-sm">{t('complaints.analyticsSub')}</p>
 
           <div className="stats-grid-4">
             <div className="stat-box">
-              <small>Total Live Complaints</small>
+              <small>{t('complaints.totalLive')}</small>
               <strong>{analytics?.total ?? 0}</strong>
             </div>
             <div className="stat-box">
-              <small>Resolved</small>
+              <small>{t('complaints.resolvedLabel')}</small>
               <strong>{analytics?.by_status?.Resolved ?? 0}</strong>
             </div>
             <div className="stat-box">
-              <small>Prototype Training Rows</small>
-              <strong>{modelInfo?.training_records ?? 1000} (Synthetic)</strong>
+              <small>{t('complaints.trainingRows')}</small>
+              <strong>{t('complaints.syntheticTag', { count: modelInfo?.training_records ?? 1000 })}</strong>
             </div>
             <div className="stat-box">
-              <small>5-Fold CV (Synthetic Only)</small>
+              <small>{t('complaints.cvLabel')}</small>
               <strong>{modelInfo?.synthetic_5fold_cv_accuracy ? `${modelInfo.synthetic_5fold_cv_accuracy}%` : '—'}</strong>
             </div>
           </div>
@@ -570,26 +529,26 @@ export default function Complaints({ onBack, language = 'en', onRequireAuth }) {
           {analytics && (
             <div className="two-col-grid analytics-lists">
               <div className="detail-block">
-                <h4>By Status</h4>
+                <h4>{t('complaints.byStatus')}</h4>
                 {Object.keys(analytics.by_status || {}).length === 0 ? (
-                  <p className="muted-sm">No live complaints submitted yet.</p>
+                  <p className="muted-sm">{t('complaints.noLiveYet')}</p>
                 ) : (
                   Object.entries(analytics.by_status).map(([st, cnt]) => (
                     <div className="bar-stat-row" key={st}>
-                      <span>{st}</span>
+                      <span>{translateStatus(st)}</span>
                       <strong>{cnt}</strong>
                     </div>
                   ))
                 )}
               </div>
               <div className="detail-block">
-                <h4>By Category</h4>
+                <h4>{t('complaints.byCategory')}</h4>
                 {Object.keys(analytics.by_category || {}).length === 0 ? (
-                  <p className="muted-sm">No category counts yet.</p>
+                  <p className="muted-sm">{t('complaints.noCategoryCounts')}</p>
                 ) : (
                   Object.entries(analytics.by_category).map(([cat, cnt]) => (
                     <div className="bar-stat-row" key={cat}>
-                      <span>{cat}</span>
+                      <span>{translateCategory(cat)}</span>
                       <strong>{cnt}</strong>
                     </div>
                   ))

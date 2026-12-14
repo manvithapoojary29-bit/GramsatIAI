@@ -198,8 +198,15 @@ export function answerHealthQuery(query = '', language = 'en') {
 
   const replyParts = [];
   if (matchedGuide) {
+    const guideTitle = detectedLang === 'kn' ? matchedGuide.kannadaTitle : matchedGuide.title;
+    const visitDoctorLabel =
+      detectedLang === 'kn'
+        ? 'ವೈದ್ಯರನ್ನು ಯಾವಾಗ ಭೇಟಿಯಾಗಬೇಕು:'
+        : detectedLang === 'hi'
+          ? 'डॉक्टर को कब दिखाएँ:'
+          : 'When to visit a doctor:';
     replyParts.push(
-      `${detectedLang === 'kn' ? matchedGuide.kannadaTitle : matchedGuide.title}: ${matchedGuide.summary} When to visit a doctor: ${matchedGuide.whenToSeeDoctor}`
+      `${guideTitle}: ${matchedGuide.summary} ${visitDoctorLabel} ${matchedGuide.whenToSeeDoctor}`
     );
   } else {
     replyParts.push(
@@ -212,8 +219,14 @@ export function answerHealthQuery(query = '', language = 'en') {
   }
 
   if (schemes.length > 0) {
+    const schemesPrefix =
+      detectedLang === 'kn'
+        ? 'ಡೇಟಾಸೆಟ್‌ನಲ್ಲಿರುವ ಸಂಬಂಧಿತ ಆರೋಗ್ಯ ಯೋಜನೆಗಳು:'
+        : detectedLang === 'hi'
+          ? 'डेटासेट में संबंधित स्वास्थ्य योजनाएँ:'
+          : 'Related health programmes in dataset:';
     replyParts.push(
-      `Related health programmes in dataset: ${schemes.map((s) => `${s.name} (${s.verificationStatus})`).join('; ')}.`
+      `${schemesPrefix} ${schemes.map((s) => `${s.name} (${s.verificationStatus})`).join('; ')}.`
     );
   }
 

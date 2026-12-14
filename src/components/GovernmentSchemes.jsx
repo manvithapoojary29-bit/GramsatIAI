@@ -4,60 +4,49 @@ import {
   Clock, ExternalLink, Bookmark, Sparkles, LoaderCircle, X, ShieldAlert
 } from 'lucide-react';
 import { apiGet, apiPost, isMissingTableError } from '../utils/api';
-import { pickLang } from '../utils/i18n';
+import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../context/AuthContext';
 
-const UI = {
-  en: {
-    back: 'Back to Dashboard',
-    eyebrow: 'GOVERNMENT SCHEMES',
-    title: 'Explore Schemes & Check Indicative Eligibility',
-    sub: 'Search across 2,066 Central and State schemes with Karnataka review annotations, eligibility comparisons, and transparent verification badges.',
-    noticeTitle: 'Data Quality & Verification Notice:',
-    noticeBody: 'Dataset records are static snapshots and may be unverified or outdated. Gram Sathi AI never guarantees eligibility or approval and never invents deadlines—always confirm on the official government link.',
-    tabBrowse: 'Search & Browse',
-    tabMatcher: 'Eligibility Matcher',
-    searchPh: 'Search by keyword, department, beneficiary (e.g. farmer, weaver, student)...',
-  },
-  kn: {
-    back: 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ',
-    eyebrow: 'ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು',
-    title: 'ಕರ್ನಾಟಕ ಮತ್ತು ಕೇಂದ್ರ ಸರ್ಕಾರದ ಯೋಜನೆಗಳನ್ನು ಹುಡುಕಿ',
-    sub: '2,066 ಯೋಜನೆಗಳ ಡೇಟಾಸೆಟ್‌ನಲ್ಲಿ ಹುಡುಕಿ. ಪ್ರತಿಯೊಂದು ಯೋಜನೆಯ ಪರಿಶೀಲನಾ ಸ್ಥಿತಿಯನ್ನು ಗಮನಿಸಿ ಮತ್ತು ಅಧಿಕೃತ ಪೋರ್ಟಲ್‌ನಲ್ಲಿ ದೃಢೀಕರಿಸಿ.',
-    noticeTitle: 'ಡೇಟಾ ಗುಣಮಟ್ಟ ಮತ್ತು ಪರಿಶೀಲನಾ ಸೂಚನೆ:',
-    noticeBody: 'ಡೇಟಾಸೆಟ್‌ನಲ್ಲಿರುವ ಕೆಲವು ಯೋಜನೆಗಳು ಹಳೆಯದಾಗಿರಬಹುದು ಅಥವಾ ಪರಿಶೀಲನೆ ಬಾಕಿ ಇರಬಹುದು. ಅರ್ಹತೆ ಅಥವಾ ಅನುಮೋದನೆಯ ಭರವಸೆ ಇರುವುದಿಲ್ಲ—ಅರ್ಜಿ ಸಲ್ಲಿಸುವ ಮೊದಲು ಅಧಿಕೃತ ಲಿಂಕ್‌ನಲ್ಲಿ ಪರಿಶೀಲಿಸಿ.',
-    tabBrowse: 'ಯೋಜನೆಗಳನ್ನು ಹುಡುಕಿ',
-    tabMatcher: 'ಅರ್ಹತೆ ಪರಿಶೀಲಿಸಿ',
-    searchPh: 'ಹೆಸರು, ಇಲಾಖೆ, ರೈತರು, ವಿದ್ಯಾರ್ಥಿ ಹುಡುಕಿ...',
-  },
-  hi: {
-    back: 'डैशबोर्ड पर वापस जाएँ',
-    eyebrow: 'सरकारी योजनाएँ',
-    title: 'सरकारी योजनाएँ खोजें और पात्रता जाँचें',
-    sub: '2,066 केंद्रीय व राज्य योजनाओं को खोजें, कर्नाटक समीक्षा विवरण देखें और अपनी पात्रता का तुलनात्मक मिलान करें।',
-    noticeTitle: 'डेटा गुणवत्ता व सत्यापन सूचना:',
-    noticeBody: 'डेटासेट के रिकॉर्ड पुराने या असत्यापित हो सकते हैं। ग्राम साथी AI पात्रता या स्वीकृति की गारंटी नहीं देता—आवेदन से पहले आधिकारिक पोर्टल पर अवश्य जाँचें।',
-    tabBrowse: 'योजनाएँ खोजें',
-    tabMatcher: 'पात्रता जाँचें',
-    searchPh: 'योजना, विभाग, किसान, छात्र, ऋण खोजें...',
-  },
-};
-
-function VerificationBadge({ status }) {
+function VerificationBadge({ status, t }) {
   if (status === 'Verified from official source') {
-    return <span className="badge badge-verified"><CheckCircle2 size={13} /> {status}</span>;
+    return (
+      <span className="badge badge-verified">
+        <CheckCircle2 size={13} /> {t('schemes.statusVerified')}
+      </span>
+    );
   }
   if (status === 'Historical or outdated record') {
-    return <span className="badge badge-danger"><Clock size={13} /> {status}</span>;
+    return (
+      <span className="badge badge-danger">
+        <Clock size={13} /> {t('schemes.statusHistorical')}
+      </span>
+    );
   }
-  return <span className="badge badge-warning"><AlertTriangle size={13} /> {status}</span>;
+  return (
+    <span className="badge badge-warning">
+      <AlertTriangle size={13} /> {t('schemes.statusNeedsVerification')}
+    </span>
+  );
 }
 
-export default function GovernmentSchemes({ onBack, language = 'en', onRequireAuth }) {
+const OCCUPATION_KEYS = [
+  'Farmer',
+  'Student',
+  'Weaver',
+  'Artisan',
+  'Unemployed Youth',
+  'Small Business',
+  'Labourer',
+  'Homemaker',
+];
+
+const SOCIAL_CAT_KEYS = ['General', 'SC', 'ST', 'OBC', 'Minority'];
+const GENDER_KEYS = ['Any', 'Female', 'Male'];
+
+export default function GovernmentSchemes({ onBack, onRequireAuth }) {
   const { user } = useAuth();
-  const isKn = language === 'kn';
-  const ui = pickLang(language, UI);
+  const { t } = useLanguage();
 
   const [tab, setTab] = useState('browse');
   const [meta, setMeta] = useState(null);
@@ -71,7 +60,6 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
   const [error, setError] = useState('');
   const [selectedScheme, setSelectedScheme] = useState(null);
 
-  // Eligibility Matcher State
   const [matcherForm, setMatcherForm] = useState({
     age: '28',
     state: 'Karnataka',
@@ -85,7 +73,6 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
   const [matchResult, setMatchResult] = useState(null);
   const [matching, setMatching] = useState(false);
 
-  // Saved Schemes
   const [savedSlugs, setSavedSlugs] = useState(new Set());
   const [savedList, setSavedList] = useState([]);
   const [saveNotice, setSaveNotice] = useState('');
@@ -168,7 +155,7 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
         .eq('user_id', user.id)
         .eq('scheme_slug', slug);
       if (err) {
-        setSaveNotice(isMissingTableError(err) ? 'Run Supabase SQL migration first to save schemes.' : err.message);
+        setSaveNotice(isMissingTableError(err) ? t('schemes.migrationWarn') : err.message);
         return;
       }
       const next = new Set(savedSlugs);
@@ -189,25 +176,26 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
         .select('*')
         .single();
       if (err) {
-        setSaveNotice(isMissingTableError(err) ? 'Run Supabase SQL migration first to save schemes.' : err.message);
+        setSaveNotice(isMissingTableError(err) ? t('schemes.migrationWarn') : err.message);
         return;
       }
       const next = new Set(savedSlugs);
       next.add(slug);
       setSavedSlugs(next);
       if (data) setSavedList((prev) => [data, ...prev]);
-      setSaveNotice(isKn ? 'ಯೋಜನೆಯನ್ನು ಉಳಿಸಲಾಗಿದೆ!' : 'Scheme saved to your profile.');
+      setSaveNotice(t('schemes.savedSuccess'));
     }
   }
 
   return (
     <main className="module-page">
       <div className="module-topbar">
-        <button className="back-button" onClick={onBack}>
-          <ArrowLeft size={18} /> {ui.back}
+        <button type="button" className="back-button" onClick={onBack}>
+          <ArrowLeft size={18} /> {t('backToDashboard')}
         </button>
         <span className="farming-tag">
-          <Landmark size={15} /> {meta ? `${meta.total.toLocaleString()} SCHEMES IN DATASET` : 'GOVERNMENT SCHEMES'}
+          <Landmark size={15} />{' '}
+          {meta ? t('schemes.tagCount', { total: meta.total.toLocaleString() }) : t('schemes.tagFallback')}
         </span>
       </div>
 
@@ -215,15 +203,15 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
         <span className="service-icon orange big-icon">
           <Landmark size={32} />
         </span>
-        <p className="eyebrow">{ui.eyebrow}</p>
-        <h1>{ui.title}</h1>
-        <p>{ui.sub}</p>
+        <p className="eyebrow">{t('schemes.eyebrow')}</p>
+        <h1>{t('schemes.title')}</h1>
+        <p>{t('schemes.sub')}</p>
       </section>
 
       <div className="disclaimer-banner">
         <ShieldAlert size={18} />
         <div>
-          <strong>{ui.noticeTitle}</strong> {ui.noticeBody}
+          <strong>{t('schemes.noticeTitle')}</strong> {t('schemes.noticeBody')}
         </div>
       </div>
 
@@ -233,21 +221,21 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
           className={tab === 'browse' ? 'tab-pill active' : 'tab-pill'}
           onClick={() => setTab('browse')}
         >
-          <Search size={16} /> {ui.tabBrowse}
+          <Search size={16} /> {t('schemes.tabBrowse')}
         </button>
         <button
           type="button"
           className={tab === 'matcher' ? 'tab-pill active' : 'tab-pill'}
           onClick={() => setTab('matcher')}
         >
-          <Sparkles size={16} /> {ui.tabMatcher}
+          <Sparkles size={16} /> {t('schemes.tabMatcher')}
         </button>
         <button
           type="button"
           className={tab === 'saved' ? 'tab-pill active' : 'tab-pill'}
           onClick={() => setTab('saved')}
         >
-          <Bookmark size={16} /> {pickLang(language, { en: `Saved (${savedList.length})`, kn: `ಉಳಿಸಿದ ಯೋಜನೆಗಳು (${savedList.length})`, hi: `सहेजी गईं (${savedList.length})` })}
+          <Bookmark size={16} /> {t('schemes.tabSaved', { count: savedList.length })}
         </button>
       </div>
 
@@ -262,20 +250,20 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
                 type="search"
                 value={q}
                 onChange={(e) => { setQ(e.target.value); setPage(1); }}
-                placeholder={ui.searchPh}
+                placeholder={t('schemes.searchPh')}
               />
             </label>
 
             <div className="filter-selects">
               <select value={scope} onChange={(e) => { setScope(e.target.value); setPage(1); }}>
-                <option value="karnataka_and_central">{isKn ? 'ಕರ್ನಾಟಕ + ಕೇಂದ್ರ' : 'Karnataka + Central'}</option>
-                <option value="karnataka">{isKn ? 'ಕರ್ನಾಟಕ ರಾಜ್ಯ ಮಾತ್ರ (22)' : 'Karnataka State Only (22)'}</option>
-                <option value="central">{isKn ? 'ಕೇಂದ್ರ ಸರ್ಕಾರ (527)' : 'Central Government (527)'}</option>
-                <option value="all">{isKn ? 'ಎಲ್ಲಾ ರಾಜ್ಯಗಳು + ಕೇಂದ್ರ (2,066)' : 'All States & Central (2,066)'}</option>
+                <option value="karnataka_and_central">{t('schemes.scopeKarnatakaCentral')}</option>
+                <option value="karnataka">{t('schemes.scopeKarnataka')}</option>
+                <option value="central">{t('schemes.scopeCentral')}</option>
+                <option value="all">{t('schemes.scopeAll')}</option>
               </select>
 
               <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
-                <option value="">{isKn ? 'ಎಲ್ಲಾ ವರ್ಗಗಳು' : 'All Categories'}</option>
+                <option value="">{t('allCategories')}</option>
                 {(meta?.categories || []).map((cat) => (
                   <option key={cat} value={cat}>{cat}</option>
                 ))}
@@ -285,10 +273,10 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
                 value={verificationStatus}
                 onChange={(e) => { setVerificationStatus(e.target.value); setPage(1); }}
               >
-                <option value="">{isKn ? 'ಎಲ್ಲಾ ಪರಿಶೀಲನಾ ಸ್ಥಿತಿ' : 'All Verification Statuses'}</option>
-                <option value="Verified from official source">Verified from official source</option>
-                <option value="Needs verification">Needs verification</option>
-                <option value="Historical or outdated record">Historical or outdated record</option>
+                <option value="">{t('schemes.allVerification')}</option>
+                <option value="Verified from official source">{t('schemes.statusVerified')}</option>
+                <option value="Needs verification">{t('schemes.statusNeedsVerification')}</option>
+                <option value="Historical or outdated record">{t('schemes.statusHistorical')}</option>
               </select>
             </div>
           </section>
@@ -296,11 +284,13 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
           {error && <div className="alert-error">{error}</div>}
 
           {loading ? (
-            <div className="center-state"><LoaderCircle className="spin" size={24} /> {isKn ? 'ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Searching schemes dataset...'}</div>
+            <div className="center-state">
+              <LoaderCircle className="spin" size={24} /> {t('schemes.loadingText')}
+            </div>
           ) : (
             <>
               <p className="results-count">
-                {isKn ? `ಒಟ್ಟು ${schemesData.total} ಯೋಜನೆಗಳು ಕಂಡುಬಂದಿವೆ` : `Showing ${schemesData.schemes.length} of ${schemesData.total} matching schemes`}
+                {t('schemes.showingCount', { shown: schemesData.schemes.length, total: schemesData.total })}
               </p>
 
               <div className="cards-grid">
@@ -308,7 +298,7 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
                   <article className="data-card" key={scheme.slug}>
                     <div className="card-top-badges">
                       <span className="badge badge-scope">{scheme.scope}</span>
-                      <VerificationBadge status={scheme.verificationStatus} />
+                      <VerificationBadge status={scheme.verificationStatus} t={t} />
                     </div>
 
                     <h3>{scheme.name}</h3>
@@ -323,14 +313,14 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
                         className="primary-btn btn-sm"
                         onClick={() => setSelectedScheme(scheme)}
                       >
-                        {isKn ? 'ವಿವರ ನೋಡಿ' : 'View Details'}
+                        {t('viewDetails')}
                       </button>
                       <button
                         type="button"
                         className="secondary-btn btn-sm"
                         onClick={() => toggleSaveScheme(scheme)}
                       >
-                        <Bookmark size={14} /> {savedSlugs.has(scheme.slug) ? (isKn ? 'ಉಳಿಸಲಾಗಿದೆ' : 'Saved') : (isKn ? 'ಉಳಿಸಿ' : 'Save')}
+                        <Bookmark size={14} /> {savedSlugs.has(scheme.slug) ? t('savedBtn') : t('saveBtn')}
                       </button>
                     </div>
                   </article>
@@ -338,7 +328,7 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
               </div>
 
               {schemesData.schemes.length === 0 && (
-                <div className="empty-box">{isKn ? 'ಯಾವುದೇ ಯೋಜನೆ ಕಂಡುಬಂದಿಲ್ಲ.' : 'No schemes matched your filters. Try clearing keywords or switching scope.'}</div>
+                <div className="empty-box">{t('schemes.emptyText')}</div>
               )}
 
               {schemesData.totalPages > 1 && (
@@ -349,16 +339,16 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
                     disabled={page <= 1}
                     onClick={() => setPage((p) => p - 1)}
                   >
-                    Previous
+                    {t('previous')}
                   </button>
-                  <span>Page {schemesData.page} of {schemesData.totalPages}</span>
+                  <span>{t('pageOf', { page: schemesData.page, totalPages: schemesData.totalPages })}</span>
                   <button
                     type="button"
                     className="secondary-btn btn-sm"
                     disabled={page >= schemesData.totalPages}
                     onClick={() => setPage((p) => p + 1)}
                   >
-                    Next
+                    {t('next')}
                   </button>
                 </div>
               )}
@@ -370,16 +360,12 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
       {tab === 'matcher' && (
         <div className="two-pane-layout">
           <form className="card-panel stack-form" onSubmit={runMatcher}>
-            <h2>{isKn ? 'ನಿಮ್ಮ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ' : 'Citizen Eligibility Profile'}</h2>
-            <p className="muted-sm">
-              {isKn
-                ? 'ಡೇಟಾಸೆಟ್‌ನ ಅರ್ಹತಾ ನಿಯಮಗಳೊಂದಿಗೆ ಹೋಲಿಸಿ ತೋರಿಸುತ್ತದೆ.'
-                : 'Compares your profile against Karnataka & Central scheme criteria in the dataset.'}
-            </p>
+            <h2>{t('schemes.matcherTitle')}</h2>
+            <p className="muted-sm">{t('schemes.matcherSub')}</p>
 
             <div className="two-col-grid">
               <label className="form-field">
-                <span>{isKn ? 'ವಯಸ್ಸು' : 'Age (Years)'}</span>
+                <span>{t('schemes.ageLabel')}</span>
                 <input
                   type="number"
                   min={0}
@@ -390,7 +376,7 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
               </label>
 
               <label className="form-field">
-                <span>{isKn ? 'ರಾಜ್ಯ' : 'State'}</span>
+                <span>{t('schemes.stateLabel')}</span>
                 <input
                   type="text"
                   value={matcherForm.state}
@@ -399,24 +385,21 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
               </label>
 
               <label className="form-field">
-                <span>{isKn ? 'ವೃತ್ತಿ / ವರ್ಗ' : 'Occupation / Role'}</span>
+                <span>{t('schemes.occupationLabel')}</span>
                 <select
                   value={matcherForm.occupation}
                   onChange={(e) => setMatcherForm({ ...matcherForm, occupation: e.target.value })}
                 >
-                  <option value="Farmer">Farmer / Cultivator</option>
-                  <option value="Student">Student</option>
-                  <option value="Weaver">Weaver / Handloom</option>
-                  <option value="Artisan">Artisan / Craftsperson</option>
-                  <option value="Unemployed Youth">Unemployed Youth</option>
-                  <option value="Small Business">Small Business / Entrepreneur</option>
-                  <option value="Labourer">Worker / Labourer</option>
-                  <option value="Homemaker">Women / Homemaker</option>
+                  {OCCUPATION_KEYS.map((occ) => (
+                    <option key={occ} value={occ}>
+                      {t(`schemes.occupations.${occ}`)}
+                    </option>
+                  ))}
                 </select>
               </label>
 
               <label className="form-field">
-                <span>{isKn ? 'ವಾರ್ಷಿಕ ಆದಾಯ (₹)' : 'Annual Family Income (₹)'}</span>
+                <span>{t('schemes.incomeLabel')}</span>
                 <input
                   type="number"
                   min={0}
@@ -426,28 +409,30 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
               </label>
 
               <label className="form-field">
-                <span>{isKn ? 'ಸಾಮಾಜಿಕ ವರ್ಗ' : 'Social Category'}</span>
+                <span>{t('schemes.socialCatLabel')}</span>
                 <select
                   value={matcherForm.socialCategory}
                   onChange={(e) => setMatcherForm({ ...matcherForm, socialCategory: e.target.value })}
                 >
-                  <option value="General">General</option>
-                  <option value="SC">SC</option>
-                  <option value="ST">ST</option>
-                  <option value="OBC">OBC</option>
-                  <option value="Minority">Minority</option>
+                  {SOCIAL_CAT_KEYS.map((sc) => (
+                    <option key={sc} value={sc}>
+                      {t(`schemes.socialCategories.${sc}`)}
+                    </option>
+                  ))}
                 </select>
               </label>
 
               <label className="form-field">
-                <span>{isKn ? 'ಲಿಂಗ' : 'Gender'}</span>
+                <span>{t('schemes.genderLabel')}</span>
                 <select
                   value={matcherForm.gender}
                   onChange={(e) => setMatcherForm({ ...matcherForm, gender: e.target.value })}
                 >
-                  <option value="Any">Prefer not to say / Any</option>
-                  <option value="Female">Female</option>
-                  <option value="Male">Male</option>
+                  {GENDER_KEYS.map((g) => (
+                    <option key={g} value={g}>
+                      {t(`schemes.genders.${g}`)}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
@@ -458,14 +443,14 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
                 checked={matcherForm.isBpl}
                 onChange={(e) => setMatcherForm({ ...matcherForm, isBpl: e.target.checked })}
               />
-              <span>{isKn ? 'BPL / ಅಂತ್ಯೋದಯ ರೇಷನ್ ಕಾರ್ಡ್ ಹೊಂದಿದ್ದೇನೆ' : 'Household holds BPL / Antyodaya Ration Card'}</span>
+              <span>{t('schemes.bplLabel')}</span>
             </label>
 
             <label className="form-field">
-              <span>{isKn ? 'ಹೆಚ್ಚುವರಿ ಕೀವರ್ಡ್ (ಐಚ್ಛಿಕ)' : 'Additional Keyword (Optional)'}</span>
+              <span>{t('schemes.keywordLabel')}</span>
               <input
                 type="text"
-                placeholder="e.g., tractor, hostel, pension, taxi"
+                placeholder={t('schemes.keywordPh')}
                 value={matcherForm.keyword}
                 onChange={(e) => setMatcherForm({ ...matcherForm, keyword: e.target.value })}
               />
@@ -473,7 +458,7 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
 
             <button type="submit" className="primary-btn full-width" disabled={matching}>
               {matching ? <LoaderCircle className="spin" size={18} /> : <Filter size={18} />}
-              {isKn ? 'ಹೊಂದಾಣಿಕೆ ಪರಿಶೀಲಿಸಿ' : 'Find Indicative Scheme Matches'}
+              {t('schemes.findMatchesBtn')}
             </button>
           </form>
 
@@ -481,17 +466,14 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
             {!matchResult ? (
               <div className="empty-box">
                 <Sparkles size={32} />
-                <h3>{isKn ? 'ಅರ್ಹತಾ ವಿಶ್ಲೇಷಣೆ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ' : 'Eligibility Comparison Results'}</h3>
-                <p>
-                  {isKn
-                    ? 'ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಸಲ್ಲಿಸಿ—ಪ್ರತಿ ಯೋಜನೆ ಏಕೆ ಹೊಂದಾಣಿಕೆಯಾಗುತ್ತದೆ ಅಥವಾ ಪರಿಶೀಲಿಸಬೇಕು ಎಂಬ ಕಾರಣಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತದೆ.'
-                    : 'Submit your details to see transparent reasons why each scheme may match or require further checking.'}
-                </p>
+                <h3>{t('schemes.matcherEmptyTitle')}</h3>
+                <p>{t('schemes.matcherEmptyDesc')}</p>
               </div>
             ) : (
               <div>
                 <div className="alert-warning">
-                  <strong>{matchResult.totalMatches} indicative matches found.</strong> {matchResult.disclaimer}
+                  <strong>{t('schemes.matchesFound', { count: matchResult.totalMatches })}</strong>{' '}
+                  {matchResult.disclaimer}
                 </div>
 
                 <div className="stack-list">
@@ -499,7 +481,7 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
                     <article className="match-card" key={item.slug}>
                       <div className="card-top-badges">
                         <span className="badge badge-scope">{item.matchLevel}</span>
-                        <VerificationBadge status={item.verificationStatus} />
+                        <VerificationBadge status={item.verificationStatus} t={t} />
                       </div>
                       <h3>{item.name}</h3>
                       <p className="card-meta">{item.scope} • {item.jurisdiction}</p>
@@ -522,7 +504,7 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
 
                       <div className="card-footer-actions">
                         <button type="button" className="primary-btn btn-sm" onClick={() => setSelectedScheme(item)}>
-                          {isKn ? 'ಪೂರ್ಣ ವಿವರ' : 'Full Details'}
+                          {t('schemes.fullDetails')}
                         </button>
                         {(item.officialLink || item.myschemeUrl) && (
                           <a
@@ -531,7 +513,7 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
                             rel="noreferrer"
                             className="secondary-btn btn-sm"
                           >
-                            Official Link <ExternalLink size={13} />
+                            {t('officialLink')} <ExternalLink size={13} />
                           </a>
                         )}
                       </div>
@@ -548,13 +530,13 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
         <section className="card-panel">
           {!user ? (
             <div className="empty-box">
-              <p>{isKn ? 'ಉಳಿಸಿದ ಯೋಜನೆಗಳನ್ನು ನೋಡಲು ದಯವಿಟ್ಟು ಲಾಗಿನ್ ಆಗಿ.' : 'Sign in to view your saved government schemes across devices.'}</p>
+              <p>{t('schemes.savedSignIn')}</p>
               <button type="button" className="primary-btn" onClick={() => onRequireAuth?.()}>
-                {isKn ? 'ಲಾಗಿನ್ ಮಾಡಿ' : 'Sign In'}
+                {t('signInRequiredBtn')}
               </button>
             </div>
           ) : savedList.length === 0 ? (
-            <div className="empty-box">{isKn ? 'ಇನ್ನೂ ಯಾವುದೇ ಯೋಜನೆಯನ್ನು ಉಳಿಸಲಾಗಿಲ್ಲ.' : 'You have not saved any schemes yet. Click Save on any scheme card.'}</div>
+            <div className="empty-box">{t('schemes.savedEmpty')}</div>
           ) : (
             <div className="stack-list">
               {savedList.map((s) => (
@@ -563,7 +545,7 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
                   <p className="card-meta">{s.level} • {s.category}</p>
                   {s.official_url && (
                     <a href={s.official_url} target="_blank" rel="noreferrer" className="secondary-btn btn-sm inline-btn">
-                      Official Portal <ExternalLink size={14} />
+                      {t('officialPortal')} <ExternalLink size={14} />
                     </a>
                   )}
                 </div>
@@ -573,17 +555,16 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
         </section>
       )}
 
-      {/* Scheme Detail Modal */}
       {selectedScheme && (
         <div className="modal-backdrop" onClick={() => setSelectedScheme(null)}>
           <section className="module-modal wide-modal" onClick={(e) => e.stopPropagation()}>
-            <button className="modal-close" onClick={() => setSelectedScheme(null)} aria-label="Close">
+            <button type="button" className="modal-close" onClick={() => setSelectedScheme(null)} aria-label={t('close')}>
               <X size={20} />
             </button>
 
             <div className="card-top-badges">
               <span className="badge badge-scope">{selectedScheme.scope}</span>
-              <VerificationBadge status={selectedScheme.verificationStatus} />
+              <VerificationBadge status={selectedScheme.verificationStatus} t={t} />
             </div>
 
             <h2>{selectedScheme.name}</h2>
@@ -592,47 +573,47 @@ export default function GovernmentSchemes({ onBack, language = 'en', onRequireAu
             </p>
 
             <div className="alert-warning">
-              <strong>Verification Note:</strong> {selectedScheme.verificationNotes}
+              <strong>{t('schemes.verificationNoteLabel')}</strong> {selectedScheme.verificationNotes}
             </div>
 
             <div className="detail-scroll">
               <div className="detail-block">
-                <h4>Description</h4>
-                <p>{selectedScheme.description || 'Not provided in dataset.'}</p>
+                <h4>{t('schemes.detailDesc')}</h4>
+                <p>{selectedScheme.description || t('schemes.notProvided')}</p>
               </div>
               <div className="detail-block">
-                <h4>Eligibility Criteria</h4>
-                <p>{selectedScheme.eligibility || 'Check official portal.'}</p>
+                <h4>{t('schemes.detailEligibility')}</h4>
+                <p>{selectedScheme.eligibility || t('schemes.checkPortal')}</p>
               </div>
               {selectedScheme.exclusions && (
                 <div className="detail-block">
-                  <h4>Exclusions / Ineligibility</h4>
+                  <h4>{t('schemes.detailExclusions')}</h4>
                   <p>{selectedScheme.exclusions}</p>
                 </div>
               )}
               <div className="detail-block">
-                <h4>Benefits</h4>
-                <p>{selectedScheme.benefits || 'Check official portal.'}</p>
+                <h4>{t('schemes.detailBenefits')}</h4>
+                <p>{selectedScheme.benefits || t('schemes.checkPortal')}</p>
               </div>
               <div className="detail-block">
-                <h4>Documents Required</h4>
-                <p>{selectedScheme.documentsRequired || 'Refer to official guidelines.'}</p>
+                <h4>{t('schemes.detailDocs')}</h4>
+                <p>{selectedScheme.documentsRequired || t('schemes.referGuidelines')}</p>
               </div>
               <div className="detail-block">
-                <h4>Application Process</h4>
-                <p>{selectedScheme.applicationProcess || 'Refer to official portal.'}</p>
+                <h4>{t('schemes.detailProcess')}</h4>
+                <p>{selectedScheme.applicationProcess || t('schemes.referPortal')}</p>
               </div>
             </div>
 
             <div className="card-footer-actions">
               {selectedScheme.officialLink && (
                 <a href={selectedScheme.officialLink} target="_blank" rel="noreferrer" className="primary-btn">
-                  Open Official Portal <ExternalLink size={15} />
+                  {t('schemes.openOfficialPortal')} <ExternalLink size={15} />
                 </a>
               )}
               {selectedScheme.myschemeUrl && selectedScheme.myschemeUrl !== selectedScheme.officialLink && (
                 <a href={selectedScheme.myschemeUrl} target="_blank" rel="noreferrer" className="secondary-btn">
-                  MyScheme Reference <ExternalLink size={15} />
+                  {t('schemes.mySchemeRef')} <ExternalLink size={15} />
                 </a>
               )}
             </div>

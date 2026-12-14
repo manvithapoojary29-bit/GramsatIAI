@@ -44,8 +44,60 @@ function getCropDatasetSummary() {
   return cachedCropStats;
 }
 
+const CROP_TRANSLATIONS = {
+  apple: { en: 'Apple', kn: 'ಸೇಬು', hi: 'सेब', terms: ['apple', 'ಸೇಬು', 'सेब'] },
+  banana: { en: 'Banana', kn: 'ಬಾಳೆಹಣ್ಣು', hi: 'केला', terms: ['banana', 'ಬಾಳೆಹಣ್ಣು', 'ಬಾಳೆ', 'केला'] },
+  blackgram: { en: 'Black Gram', kn: 'ಉದ್ದು', hi: 'उड़द', terms: ['blackgram', 'black gram', 'ಉದ್ದು', 'उड़द'] },
+  chickpea: { en: 'Chickpea', kn: 'ಕಡಲೆ', hi: 'चना', terms: ['chickpea', 'ಕಡಲೆ', 'चना'] },
+  coconut: { en: 'Coconut', kn: 'ತೆಂಗಿನಕಾಯಿ', hi: 'नारियल', terms: ['coconut', 'ತೆಂಗಿನಕಾಯಿ', 'ತೆಂಗು', 'नारियल'] },
+  coffee: { en: 'Coffee', kn: 'ಕಾಫಿ', hi: 'कॉफ़ी', terms: ['coffee', 'ಕಾಫಿ', 'कॉफ़ी', 'कॉफी'] },
+  cotton: { en: 'Cotton', kn: 'ಹತ್ತಿ', hi: 'कपास', terms: ['cotton', 'ಹತ್ತಿ', 'कपास'] },
+  grapes: { en: 'Grapes', kn: 'ದ್ರಾಕ್ಷಿ', hi: 'अंगूर', terms: ['grapes', 'grape', 'ದ್ರಾಕ್ಷಿ', 'अंगूर'] },
+  jute: { en: 'Jute', kn: 'ಸೆಣಬು', hi: 'जूट', terms: ['jute', 'ಸೆಣಬು', 'जूट'] },
+  kidneybeans: { en: 'Kidney Beans', kn: 'ರಾಜ್ಮಾ (ಹುರುಳಿ ಕಾಳು)', hi: 'राजमा', terms: ['kidneybeans', 'kidney beans', 'ರಾಜ್ಮಾ', 'ಹುರುಳಿ', 'राजमा'] },
+  lentil: { en: 'Lentil', kn: 'ಮಸೂರ್ ಬೇಳೆ', hi: 'मसूर दाल', terms: ['lentil', 'ಮಸೂರ್', 'ಬೇಳೆ', 'मसूर'] },
+  maize: { en: 'Maize', kn: 'ಮೆಕ್ಕೆಜೋಳ', hi: 'मक्का', terms: ['maize', 'corn', 'ಮೆಕ್ಕೆಜೋಳ', 'ಜೋಳ', 'मक्का'] },
+  mango: { en: 'Mango', kn: 'ಮಾವಿನಹಣ್ಣು', hi: 'आम', terms: ['mango', 'ಮಾವಿನಹಣ್ಣು', 'ಮಾವು', 'आम'] },
+  mothbeans: { en: 'Moth Beans', kn: 'ಮೋಥ್ ಬೀನ್ಸ್', hi: 'मोठ', terms: ['mothbeans', 'moth beans', 'ಮೋಥ್', 'मोठ'] },
+  mungbean: { en: 'Mung Bean', kn: 'ಹೆಸರು ಕಾಳು', hi: 'मूँग', terms: ['mungbean', 'mung bean', 'ಹೆಸರು', 'मूँग', 'मूंग'] },
+  muskmelon: { en: 'Muskmelon', kn: 'ಕರಬೂಜ', hi: 'खरबूजा', terms: ['muskmelon', 'ಕರಬೂಜ', 'खरबूजा'] },
+  orange: { en: 'Orange', kn: 'ಕಿತ್ತಳೆ', hi: 'संतरा', terms: ['orange', 'ಕಿತ್ತಳೆ', 'संतरा'] },
+  papaya: { en: 'Papaya', kn: 'ಪಪ್ಪಾಯಿ', hi: 'पपीता', terms: ['papaya', 'ಪಪ್ಪಾಯಿ', 'ಪರಂಗಿ', 'पपीता'] },
+  pigeonpeas: { en: 'Pigeon Peas (Tur)', kn: 'ತೊಗರಿ', hi: 'अरहर / तूर', terms: ['pigeonpeas', 'pigeon peas', 'tur', 'ತೊಗರಿ', 'अरहर', 'तूर'] },
+  pomegranate: { en: 'Pomegranate', kn: 'ದಾಳಿಂಬೆ', hi: 'अनार', terms: ['pomegranate', 'ದಾಳಿಂಬೆ', 'अनार'] },
+  rice: { en: 'Rice (Paddy)', kn: 'ಭತ್ತ / ಅಕ್ಕಿ', hi: 'धान / चावल', terms: ['rice', 'paddy', 'ಭತ್ತ', 'ಅಕ್ಕಿ', 'धान', 'चावल'] },
+  watermelon: { en: 'Watermelon', kn: 'ಕಲ್ಲಂಗಡಿ', hi: 'तरबूज', terms: ['watermelon', 'ಕಲ್ಲಂಗಡಿ', 'तरबूज'] },
+};
+
+function getLocalizedCropName(cropKey, lang = 'en') {
+  const entry = CROP_TRANSLATIONS[String(cropKey || '').toLowerCase()];
+  if (!entry) return cropKey;
+  return entry[lang] || entry.en;
+}
+
+function translateStatusLabel(status, lang = 'en') {
+  const map = {
+    'Verified from official source': {
+      en: 'Verified from official source',
+      kn: 'ಅಧಿಕೃತ ಮೂಲದಿಂದ ಪರಿಶೀಲಿಸಲಾಗಿದೆ',
+      hi: 'आधिकारिक स्रोत से सत्यापित',
+    },
+    'Needs verification': {
+      en: 'Needs verification',
+      kn: 'ಪರಿಶೀಲನೆ ಅಗತ್ಯವಿದೆ',
+      hi: 'सत्यापन आवश्यक',
+    },
+    'Historical or outdated record': {
+      en: 'Historical or outdated record',
+      kn: 'ಹಳೆಯ ಅಥವಾ ಅವಧಿ ಮೀರಿದ ದಾಖಲೆ',
+      hi: 'ऐतिहासिक या पुराना रिकॉर्ड',
+    },
+  };
+  return map[status]?.[lang] || status;
+}
+
 const MODULE_KEYWORDS = {
-  farming: /(crop|soil|npk|nitrogen|phosphorus|potassium|ph|moisture|rain|rice|ragi|maize|coffee|cotton|coconut|farming|agriculture|ಬೆಳೆ|ಮಣ್ಣು|ಕೃಷಿ|ನೀರಾವರಿ|फसल|मिट्टी|खेती|कृषि|सिंचाई|धान|रागी)/i,
+  farming: /(crop|soil|npk|nitrogen|phosphorus|potassium|ph|moisture|rain|rice|ragi|maize|coffee|cotton|coconut|jute|farming|agriculture|ಬೆಳೆ|ಮಣ್ಣು|ಕೃಷಿ|ನೀರಾವರಿ|ಭತ್ತ|ಅಕ್ಕಿ|ಮೆಕ್ಕೆಜೋಳ|ಕಾಫಿ|ಸೆಣಬು|(?:^|\s)ಹತ್ತಿ(?:\s|$|[,.?])|ತೆಂಗಿನಕಾಯಿ|ತೊಗರಿ|फसल|मिट्टी|खेती|कृषि|सिंचाई|धान|रागी|मक्का|कॉफ़ी|जूट)/i,
   schemes: /(scheme|yojana|yojane|subsidy|pension|loan|eligibility|bpl|ration|bhagyalaxmi|udyogini|airavata|ಯೋಜನೆ|ಸಬ್ಸಿಡಿ|ಸಹಾಯಧನ|ಪಿಂಚಣಿ|योजना|सब्सिडी|पेंशन|पात्रता|किसान)/i,
   'local-services': /(plumber|electrician|carpenter|mechanic|tractor|pump|mason|painter|tailor|pest|cleaning|local service|ಪ್ಲಂಬರ್|ಎಲೆಕ್ಟ್ರಿಷಿಯನ್|ಮೆಕ್ಯಾನಿಕ್|ಟ್ರ್ಯಾಕ್ಟರ್|ಸ್ಥಳೀಯ ಸೇವೆ|प्लंबर|इलेक्ट्रीशियन|मैकेनिक|ट्रैक्टर|पंप|स्थानीय सेवा)/i,
   complaints: /(complaint|grievance|water|road|pothole|electric|sanitation|garbage|drain|track|ದೂರು|ನೀರು|ರಸ್ತೆ|ವಿದ್ಯುತ್|ಕಸ|शिकायत|पानी|सड़क|बिजली|सफ़ाई)/i,
@@ -78,19 +130,41 @@ function buildDatasetRetrievalContext(message, moduleContext, responseLang) {
   // Farming dataset lookup
   if (intent === 'farming') {
     const cropStats = getCropDatasetSummary();
-    const matchedCrops = Object.keys(cropStats).filter((c) => qLower.includes(c));
+    const matchedCrops = Object.keys(cropStats).filter((c) => {
+      const terms = CROP_TRANSLATIONS[c]?.terms || [c];
+      return terms.some((t) => qLower.includes(t.toLowerCase()));
+    });
     if (matchedCrops.length > 0) {
-      contextLines.push('Crop profiles from Crop_recommendation_cleaned.csv (2,200 records):');
+      const heading = {
+        en: 'Crop profiles from Crop_recommendation_cleaned.csv (2,200 records):',
+        kn: 'Crop_recommendation_cleaned.csv (2,200 ದಾಖಲೆಗಳು) ನಿಂದ ಬೆಳೆ ಮಾಹಿತಿ:',
+        hi: 'Crop_recommendation_cleaned.csv (2,200 रिकॉर्ड) से फसल विवरण:',
+      }[responseLang];
+      contextLines.push(heading);
       for (const crop of matchedCrops.slice(0, 3)) {
         const st = cropStats[crop];
-        contextLines.push(
-          `- ${crop}: avg N=${st.avgN}, P=${st.avgP}, K=${st.avgK}, pH=${st.avgPh}, temp=${st.avgTemp}°C, rainfall=${st.avgRainfall}mm (${st.records} records).`
-        );
+        const cropLabel = getLocalizedCropName(crop, responseLang);
+        if (responseLang === 'kn') {
+          contextLines.push(
+            `- ${cropLabel}: ಸರಾಸರಿ N=${st.avgN}, P=${st.avgP}, K=${st.avgK}, pH=${st.avgPh}, ತಾಪಮಾನ=${st.avgTemp}°C, ಮಳೆ=${st.avgRainfall}mm (${st.records} ದಾಖಲೆಗಳು).`
+          );
+        } else if (responseLang === 'hi') {
+          contextLines.push(
+            `- ${cropLabel}: औसत N=${st.avgN}, P=${st.avgP}, K=${st.avgK}, pH=${st.avgPh}, तापमान=${st.avgTemp}°C, वर्षा=${st.avgRainfall}mm (${st.records} रिकॉर्ड).`
+          );
+        } else {
+          contextLines.push(
+            `- ${cropLabel}: avg N=${st.avgN}, P=${st.avgP}, K=${st.avgK}, pH=${st.avgPh}, temp=${st.avgTemp}°C, rainfall=${st.avgRainfall}mm (${st.records} records).`
+          );
+        }
       }
     } else {
-      contextLines.push(
-        `Crop dataset covers 22 crops (rice, maize, coffee, cotton, coconut, chickpea, pigeonpeas, etc.) across 2,200 records plus 7,440 historical 2020 soil moisture records across 30 Karnataka districts.`
-      );
+      const overviewLine = {
+        en: 'Crop dataset covers 22 crops (Rice, Maize, Coffee, Jute, Cotton, Coconut, Chickpea, Pigeon Peas, etc.) across 2,200 records plus 7,440 historical 2020 soil moisture records across 30 Karnataka districts.',
+        kn: 'ಬೆಳೆ ಡೇಟಾಸೆಟ್ 2,200 ದಾಖಲೆಗಳಲ್ಲಿ 22 ಬೆಳೆಗಳನ್ನು (ಭತ್ತ / ಅಕ್ಕಿ, ಮೆಕ್ಕೆಜೋಳ, ಕಾಫಿ, ಸೆಣಬು, ಹತ್ತಿ, ತೆಂಗಿನಕಾಯಿ, ಕಡಲೆ, ತೊಗರಿ ಇತ್ಯಾದಿ) ಹಾಗೂ ಕರ್ನಾಟಕದ 30 ಜಿಲ್ಲೆಗಳ 7,440 ಐತಿಹಾಸಿಕ 2020 ಮಣ್ಣಿನ ತೇವಾಂಶ ದಾಖಲೆಗಳನ್ನು ಒಳಗೊಂಡಿದೆ.',
+        hi: 'फसल डेटासेट में 2,200 रिकॉर्ड में 22 फसलें (धान / चावल, मक्का, कॉफ़ी, जूट, कपास, नारियल, चना, अरहर आदि) तथा कर्नाटक के 30 जिलों के 7,440 ऐतिहासिक 2020 मिट्टी नमी रिकॉर्ड शामिल हैं।',
+      }[responseLang];
+      contextLines.push(overviewLine);
     }
   }
 
@@ -99,10 +173,16 @@ function buildDatasetRetrievalContext(message, moduleContext, responseLang) {
     const schemeQuery = intent === 'farming' ? `${message} farmer agriculture` : message;
     const schemeHits = searchSchemes({ q: schemeQuery, scope: 'karnataka_and_central', limit: 3 });
     if (schemeHits.schemes.length > 0) {
-      contextLines.push('Top matching government schemes from gov_myscheme_data.csv & Karnataka review:');
+      const schemesHeading = {
+        en: 'Top matching government schemes from gov_myscheme_data.csv & Karnataka review:',
+        kn: 'gov_myscheme_data.csv ಮತ್ತು ಕರ್ನಾಟಕ ಪರಿಶೀಲನೆಯಿಂದ ಹೊಂದಾಣಿಕೆಯಾಗುವ ಪ್ರಮುಖ ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು:',
+        hi: 'gov_myscheme_data.csv व कर्नाटक समीक्षा से मेल खाने वाली प्रमुख सरकारी योजनाएँ:',
+      }[responseLang];
+      contextLines.push(schemesHeading);
       for (const s of schemeHits.schemes) {
+        const badgeText = translateStatusLabel(s.verificationStatus, responseLang);
         contextLines.push(
-          `- ${s.name} [${s.scope} | ${s.verificationStatus}]: ${s.benefits.slice(0, 170)}...`
+          `- ${s.name} [${s.scope} | ${badgeText}]: ${s.benefits.slice(0, 170)}...`
         );
         sources.push({
           type: 'scheme',
@@ -117,9 +197,15 @@ function buildDatasetRetrievalContext(message, moduleContext, responseLang) {
   if (intent === 'education') {
     const eduHits = searchEducationScholarships({ q: message });
     if (eduHits.scholarships.length > 0) {
-      contextLines.push('Matching scholarships from dataset:');
+      const eduHeading = {
+        en: 'Matching scholarships from dataset:',
+        kn: 'ಡೇಟಾಸೆಟ್‌ನಿಂದ ಹೊಂದಾಣಿಕೆಯಾಗುವ ವಿದ್ಯಾರ್ಥಿವೇತನಗಳು:',
+        hi: 'डेटासेट से मेल खाने वाली छात्रवृत्तियाँ:',
+      }[responseLang];
+      contextLines.push(eduHeading);
       for (const s of eduHits.scholarships.slice(0, 3)) {
-        contextLines.push(`- ${s.name} (${s.scope} | ${s.verificationStatus})`);
+        const badgeText = translateStatusLabel(s.verificationStatus, responseLang);
+        contextLines.push(`- ${s.name} (${s.scope} | ${badgeText})`);
         sources.push({
           type: 'scholarship',
           title: s.name,
@@ -132,8 +218,18 @@ function buildDatasetRetrievalContext(message, moduleContext, responseLang) {
 
   if (intent === 'healthcare') {
     const healthInfo = answerHealthQuery(message, responseLang);
-    contextLines.push(`Healthcare guidance: ${healthInfo.reply}`);
-    contextLines.push(`Safety note: ${healthInfo.safetyDisclaimer}`);
+    const guidancePrefix = {
+      en: 'Healthcare guidance:',
+      kn: 'ಆರೋಗ್ಯ ಮಾರ್ಗದರ್ಶನ:',
+      hi: 'स्वास्थ्य मार्गदर्शन:',
+    }[responseLang];
+    const safetyPrefix = {
+      en: 'Safety note:',
+      kn: 'ಸುರಕ್ಷತಾ ಸೂಚನೆ:',
+      hi: 'सुरक्षा सूचना:',
+    }[responseLang];
+    contextLines.push(`${guidancePrefix} ${healthInfo.reply}`);
+    contextLines.push(`${safetyPrefix} ${healthInfo.safetyDisclaimer}`);
     for (const hs of healthInfo.matchingSchemes) {
       sources.push({
         type: 'health_scheme',
@@ -146,10 +242,16 @@ function buildDatasetRetrievalContext(message, moduleContext, responseLang) {
 
   if (intent === 'jobs') {
     const jobHits = searchEmploymentPortals({ q: message });
-    contextLines.push('Verified employment & skill portals:');
+    const jobsHeading = {
+      en: 'Verified employment & skill portals:',
+      kn: 'ಪರಿಶೀಲಿಸಿದ ಉದ್ಯೋಗ ಮತ್ತು ಕೌಶಲ್ಯ ಪೋರ್ಟಲ್‌ಗಳು:',
+      hi: 'सत्यापित रोजगार व कौशल पोर्टल:',
+    }[responseLang];
+    contextLines.push(jobsHeading);
     for (const p of jobHits.portals.slice(0, 3)) {
-      contextLines.push(`- ${p.title} (${p.sector}): ${p.description}`);
-      sources.push({ type: 'portal', title: p.title, badge: p.sector, url: p.sourceUrl });
+      const portalTitle = responseLang === 'kn' && p.kannadaTitle ? p.kannadaTitle : p.title;
+      contextLines.push(`- ${portalTitle} (${p.sector}): ${p.description}`);
+      sources.push({ type: 'portal', title: portalTitle, badge: p.sector, url: p.sourceUrl });
     }
   }
 
@@ -302,9 +404,9 @@ export async function runBilingualAssistant({ message, moduleContext = 'home', l
   if (aiStatus.configured) {
     const langInstruction =
       responseLang === 'kn'
-        ? 'Reply clearly in Kannada (ಕನ್ನಡ) with key English terms in brackets where helpful.'
+        ? 'Reply entirely in clear, natural Kannada (ಕನ್ನಡ), translating all crop names (e.g. Rice -> ಭತ್ತ / ಅಕ್ಕಿ, Maize -> ಮೆಕ್ಕೆಜೋಳ, Coffee -> ಕಾಫಿ, Jute -> ಸೆಣಬು), dataset headings, and KNN explanations into Kannada while keeping numerical NPK, pH, percentage, and measurement unit values exact.'
         : responseLang === 'hi'
-          ? 'Reply clearly in Hindi (हिन्दी) with key English terms in brackets where helpful.'
+          ? 'Reply entirely in clear, natural Hindi (हिन्दी), translating all crop names, dataset headings, and KNN explanations into Hindi while keeping numerical NPK, pH, percentage, and measurement unit values exact.'
           : 'Reply in clear, simple English.';
 
     const systemPrompt = [

@@ -5,7 +5,8 @@ import {
   Printer, Download, BarChart3, MapPin
 } from 'lucide-react';
 import { apiGet, apiPost } from '../utils/api';
-import { KARNATAKA_DISTRICTS_LIST, pickLang } from '../utils/i18n';
+import { KARNATAKA_DISTRICTS_LIST, pickLang, formatDistrict, formatCropName, formatMonthLabel } from '../i18n';
+import { useLanguage } from '../context/LanguageContext';
 
 const initialValues = {
   N: '90',
@@ -19,7 +20,7 @@ const initialValues = {
 
 const SAMPLE_PRESETS = [
   {
-    label: { en: 'Paddy / Wet Kharif Sample', kn: 'ಭತ್ತ ಮಾದರಿ', hi: 'धान / खरीफ नमूना' },
+    label: { en: 'Paddy / Wet Kharif Sample', kn: 'ಭತ್ತ / ಖಾರೀಫ್ ಮಾದರಿ', hi: 'धान / खरीफ नमूना' },
     values: { N: '90', P: '42', K: '43', temperature: '20.8', humidity: '82', ph: '6.5', rainfall: '202.9' },
   },
   {
@@ -36,7 +37,7 @@ const FIELD_META = [
   {
     name: 'N',
     label: { en: 'Nitrogen (N)', kn: 'ಸಾರಜನಕ (N)', hi: 'नाइट्रोजन (N)' },
-    unit: 'kg/ha (dataset scale)',
+    unitKey: 'farming.unitKgHa',
     icon: Leaf,
     min: 0,
     max: 300,
@@ -49,7 +50,7 @@ const FIELD_META = [
   {
     name: 'P',
     label: { en: 'Phosphorus (P)', kn: 'ರಂಜಕ (P)', hi: 'फॉस्फोरस (P)' },
-    unit: 'kg/ha (dataset scale)',
+    unitKey: 'farming.unitKgHa',
     icon: Leaf,
     min: 0,
     max: 300,
@@ -62,7 +63,7 @@ const FIELD_META = [
   {
     name: 'K',
     label: { en: 'Potassium (K)', kn: 'ಪೊಟ್ಯಾಸಿಯಮ್ (K)', hi: 'पोटैशियम (K)' },
-    unit: 'kg/ha (dataset scale)',
+    unitKey: 'farming.unitKgHa',
     icon: Leaf,
     min: 0,
     max: 350,
@@ -101,7 +102,7 @@ const FIELD_META = [
   {
     name: 'ph',
     label: { en: 'Soil pH', kn: 'ಮಣ್ಣಿನ pH', hi: 'मिट्टी का pH' },
-    unit: 'pH (0–14)',
+    unitKey: 'farming.unitPh',
     icon: FlaskConical,
     min: 0,
     max: 14,
@@ -126,98 +127,8 @@ const FIELD_META = [
   },
 ];
 
-const UI = {
-  en: {
-    back: 'Back to Dashboard',
-    tag: 'KNN CROP ML + HISTORICAL SOIL INSIGHTS',
-    eyebrow: 'SMART FARMING',
-    title: 'Find the Right Crop for Your Soil',
-    sub: 'Enter soil nutrients and climate values from your Soil Health Card. Our K-Nearest Neighbours model compares your soil against 2,200 agricultural records.',
-    guideTitle: 'Where to Find NPK & pH Values (Soil Health Card Guide)',
-    guideDesc: 'Check your Karnataka Soil Health Card from the nearest Raitha Samparka Kendra (RSK) or Krishi Vigyan Kendra (KVK). Note: The crop dataset uses numeric nutrient scales commonly aligned with kg/ha, temperature in °C, humidity in %, and rainfall in mm.',
-    showGuide: 'What Each Input Means',
-    hideGuide: 'Hide Guide',
-    presetsTitle: 'Sample Soil Presets (for learning/testing):',
-    districtLabel: 'Karnataka District (Historical Moisture)',
-    formTitle: 'Soil & Climate Input Values',
-    formSub: 'Enter all seven values; open the guide above for meanings and dataset ranges.',
-    predicting: 'Analysing your soil data...',
-    predictBtn: 'Predict Suitable Crops',
-    emptyTitle: 'Your Crop Recommendation',
-    emptyDesc: 'Submit your soil and weather parameters to inspect the top matching crops from the 2,200-record dataset.',
-    emptyTip: 'Backed by Crop_recommendation_cleaned.csv (2,200 records)',
-    completeTag: 'PREDICTION COMPLETE',
-    topRec: 'Top dataset recommendation',
-    nearestTitle: 'Nearest Dataset Matches (k=5 Neighbours)',
-    votesLabel: 'votes',
-    voteShare: 'of nearest dataset neighbour votes',
-    voteNoteTitle: 'Important Vote % Note:',
-    moistureTag: 'HISTORICAL DISTRICT SOIL MOISTURE (2020)',
-    moistureBadge: 'Historical 2020 Data — NOT Live Conditions',
-    moistureSub: 'Jan–Sep 2020 Trend (15 cm depth)',
-  },
-  kn: {
-    back: 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ',
-    tag: 'AI ಬೆಳೆ ಸಲಹೆ + 2020 ತೇವಾಂಶ ವಿಶ್ಲೇಷಣೆ',
-    eyebrow: 'ಸ್ಮಾರ್ಟ್ ಕೃಷಿ',
-    title: 'ನಿಮ್ಮ ಮಣ್ಣಿಗೆ ಸೂಕ್ತವಾದ ಬೆಳೆಯನ್ನು ಕಂಡುಹಿಡಿಯಿರಿ',
-    sub: 'ನಿಮ್ಮ ಮಣ್ಣಿನ ಪರೀಕ್ಷಾ ವರದಿಯ (Soil Health Card) N, P, K, pH ಮತ್ತು ಹವಾಮಾನ ಮೌಲ್ಯಗಳನ್ನು ನಮೂದಿಸಿ. 2,200 ದಾಖಲೆಗಳ KNN ಮಾದರಿಯು ಸೂಕ್ತ ಬೆಳೆಗಳನ್ನು ಸೂಚಿಸುತ್ತದೆ.',
-    guideTitle: 'ಮಣ್ಣು ಪರೀಕ್ಷಾ ವರದಿ (Soil Health Card) ಮಾರ್ಗದರ್ಶಿ',
-    guideDesc: 'ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ (RSK) ಅಥವಾ ಮಣ್ಣು ಆರೋಗ್ಯ ಕಾರ್ಡ್‌ನಲ್ಲಿ ಸಾರಜನಕ (N), ರಂಜಕ (P), ಪೊಟ್ಯಾಸಿಯಮ್ (K) ಮತ್ತು pH ಮೌಲ್ಯಗಳು ಇರುತ್ತವೆ.',
-    showGuide: 'ಸರಳ ವಿವರಣೆ ನೋಡಿ',
-    hideGuide: 'ವಿವರ ಮುಚ್ಚಿ',
-    presetsTitle: 'ತ್ವರಿತ ಮಾದರಿ ಮೌಲ್ಯಗಳು (ಪರೀಕ್ಷೆಗಾಗಿ):',
-    districtLabel: 'ಕರ್ನಾಟಕ ಜಿಲ್ಲೆ (ಐತಿಹಾಸಿಕ ತೇವಾಂಶಕ್ಕಾಗಿ)',
-    formTitle: 'ಮಣ್ಣು ಮತ್ತು ಹವಾಮಾನ ವಿವರಗಳು',
-    formSub: 'ಎಲ್ಲ 7 ಮೌಲ್ಯಗಳನ್ನು ನಿಖರವಾಗಿ ನಮೂದಿಸಿ.',
-    predicting: 'ವಿಶ್ಲೇಷಿಸಲಾಗುತ್ತಿದೆ...',
-    predictBtn: 'ಸೂಕ್ತ ಬೆಳೆಗಳನ್ನು ಸೂಚಿಸಿ',
-    emptyTitle: 'ಬೆಳೆ ಶಿಫಾರಸು ಫಲಿತಾಂಶ',
-    emptyDesc: 'ಮಣ್ಣು ಮತ್ತು ಹವಾಮಾನ ವಿವರಗಳನ್ನು ಸಲ್ಲಿಸಿದ ನಂತರ ಇಲ್ಲಿ ಫಲಿತಾಂಶ ಕಾಣಿಸುತ್ತದೆ.',
-    emptyTip: '2,200 ದಾಖಲೆಗಳ KNN ಮಾದರಿ',
-    completeTag: 'ವಿಶ್ಲೇಷಣೆ ಪೂರ್ಣಗೊಂಡಿದೆ',
-    topRec: 'ಪ್ರಮುಖ ಡೇಟಾಸೆಟ್ ಶಿಫಾರಸು',
-    nearestTitle: 'ಸಮೀಪದ ಡೇಟಾಸೆಟ್ ಹೊಂದಾಣಿಕೆಗಳು',
-    votesLabel: 'ಮತಗಳು',
-    voteShare: 'ಸಮೀಪದ ದಾಖಲೆಗಳ ಮತ ಪಾಲು',
-    voteNoteTitle: 'ಪ್ರಮುಖ ಸೂಚನೆ:',
-    moistureTag: 'ಐತಿಹಾಸಿಕ ಜಿಲ್ಲಾ ಮಣ್ಣಿನ ತೇವಾಂಶ (2020)',
-    moistureBadge: 'ಐತಿಹಾಸಿಕ 2020 ಡೇಟಾ (ಲೈವ್ ಅಲ್ಲ)',
-    moistureSub: '2020 (ಜನವರಿ–ಸೆಪ್ಟೆಂಬರ್) 15 ಸೆಂ.ಮೀ ತೇವಾಂಶ ಪ್ರವೃತ್ತಿ',
-  },
-  hi: {
-    back: 'डैशबोर्ड पर वापस जाएँ',
-    tag: 'KNN फसल ML + ऐतिहासिक मिट्टी नमी',
-    eyebrow: 'स्मार्ट खेती',
-    title: 'अपनी मिट्टी के लिए सही फसल खोजें',
-    sub: 'अपने मृदा स्वास्थ्य कार्ड (Soil Health Card) से N, P, K, pH और मौसम मान दर्ज करें। हमारा KNN मॉडल 2,200 कृषि रिकॉर्ड से तुलना करके उपयुक्त फसल बताता है।',
-    guideTitle: 'NPK और pH मान कहाँ देखें (Soil Health Card गाइड)',
-    guideDesc: 'अपने नजदीकी रायत संपर्क केंद्र (RSK) या कृषि विज्ञान केंद्र (KVK) के मृदा स्वास्थ्य कार्ड में N, P, K और pH मान देखें।',
-    showGuide: 'इनपुट का अर्थ देखें',
-    hideGuide: 'गाइड छुपाएँ',
-    presetsTitle: 'नमूना मिट्टी मान (सीखने व परीक्षण के लिए):',
-    districtLabel: 'कर्नाटक जिला (ऐतिहासिक नमी के लिए)',
-    formTitle: 'मिट्टी व मौसम का विवरण',
-    formSub: 'सभी सात मान दर्ज करें; अर्थ और सीमा के लिए ऊपर गाइड देखें।',
-    predicting: 'डेटा का विश्लेषण हो रहा है...',
-    predictBtn: 'उपयुक्त फसलें सुझाएँ',
-    emptyTitle: 'आपकी फसल अनुशंसा',
-    emptyDesc: '2,200 रिकॉर्ड डेटासेट से उपयुक्त फसलें देखने के लिए मिट्टी व मौसम विवरण जमा करें।',
-    emptyTip: 'Crop_recommendation_cleaned.csv (2,200 रिकॉर्ड) पर आधारित',
-    completeTag: 'विश्लेषण पूर्ण',
-    topRec: 'शीर्ष डेटासेट अनुशंसा',
-    nearestTitle: 'निकटतम डेटासेट मिलान (k=5 पड़ोसी)',
-    votesLabel: 'वोट',
-    voteShare: 'निकटतम डेटासेट वोट हिस्सा',
-    voteNoteTitle: 'महत्वपूर्ण सूचना:',
-    moistureTag: 'ऐतिहासिक जिला मिट्टी नमी (2020)',
-    moistureBadge: 'ऐतिहासिक 2020 डेटा — लाइव स्थिति नहीं',
-    moistureSub: 'जनवरी–सितंबर 2020 प्रवृत्ति (15 सेमी गहराई)',
-  },
-};
-
 export default function SmartFarming({ onBack, language = 'en' }) {
-  const ui = pickLang(language, UI);
+  const { t } = useLanguage();
   const [values, setValues] = useState(initialValues);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -238,7 +149,7 @@ export default function SmartFarming({ onBack, language = 'en' }) {
         if (active) setMoistureData(data);
       })
       .catch((err) => {
-        if (active) setMoistureError(err.message || 'Could not load historical moisture data.');
+        if (active) setMoistureError(err.message || t('farming.moistureLoadError'));
       })
       .finally(() => {
         if (active) setMoistureLoading(false);
@@ -246,10 +157,14 @@ export default function SmartFarming({ onBack, language = 'en' }) {
     return () => {
       active = false;
     };
-  }, [district]);
+  }, [district, t]);
 
   function updateValue(name, value) {
     setValues((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function getFieldUnit(field) {
+    return field.unitKey ? t(field.unitKey) : field.unit;
   }
 
   async function predictCrop(event) {
@@ -265,7 +180,13 @@ export default function SmartFarming({ onBack, language = 'en' }) {
         value < field.min ||
         value > field.max
       ) {
-        setError(`${pickLang(language, field.label)} must be between ${field.min} and ${field.max}.`);
+        setError(
+          t('farming.rangeError', {
+            label: pickLang(language, field.label),
+            min: field.min,
+            max: field.max,
+          })
+        );
         return;
       }
     }
@@ -276,7 +197,7 @@ export default function SmartFarming({ onBack, language = 'en' }) {
       const data = await apiPost('/api/farming/predict', payload);
       setResult(data);
     } catch (err) {
-      setError(err.message || 'Unable to connect to the farming prediction server.');
+      setError(err.message || t('farming.serverError'));
     } finally {
       setLoading(false);
     }
@@ -284,27 +205,29 @@ export default function SmartFarming({ onBack, language = 'en' }) {
 
   function downloadReport() {
     if (!result) return;
+    const recCropDisplay = formatCropName(result.recommended_crop, language);
+    const methodDisplay = t('farming.knnMethodLabel');
     const lines = [
-      'GRAM SATHI AI — SMART FARMING CROP & SOIL REPORT',
-      `Generated: ${new Date().toLocaleString()}`,
-      `Selected Karnataka District: ${district}`,
+      t('farming.reportHeader'),
+      t('farming.reportGenerated', { date: new Date().toLocaleString() }),
+      t('farming.reportDistrict', { district: formatDistrict(district, language) }),
       '',
-      '--- INPUT SOIL & WEATHER VALUES ---',
-      ...FIELD_META.map((f) => `${f.label.en}: ${values[f.name]} ${f.unit}`),
+      t('farming.reportInputSection'),
+      ...FIELD_META.map((f) => `${pickLang(language, f.label)}: ${values[f.name]} ${getFieldUnit(f)}`),
       '',
-      '--- ML CROP RECOMMENDATION ---',
-      `Top Suggested Crop: ${result.recommended_crop}`,
-      `Model Method: ${result.method}`,
-      `Dataset Records Used: ${result.records_used}`,
-      'Neighbour Votes:',
-      ...result.alternatives.map((alt) => `  - ${alt.crop}: ${alt.votes} votes (${alt.percentage}% of k=5 neighbours)`),
-      `Note: ${result.vote_note || 'Vote percentages are NOT guaranteed crop success probabilities.'}`,
+      t('farming.reportRecSection'),
+      `${t('farming.topRec')}: ${recCropDisplay}`,
+      t('farming.reportMethod', { method: methodDisplay }),
+      t('farming.reportRecords', { records: result.records_used }),
+      ...result.alternatives.map(
+        (alt) => `  - ${formatCropName(alt.crop, language)}: ${alt.votes} ${t('farming.votesLabel')} (${alt.percentage}%)`
+      ),
+      `${t('farming.voteNoteTitle')} ${t('farming.voteNoteDefault')}`,
       '',
-      '--- HISTORICAL 2020 SOIL MOISTURE SUMMARY (NOT LIVE DATA) ---',
+      t('farming.reportMoistureSection'),
       moistureData
-        ? `District Avg Moisture % (Jan–Sep 2020 at 15cm): ${moistureData.summary.avg_volume_pct_15cm}% (Peak: ${moistureData.summary.peak_moisture_month} ${moistureData.summary.peak_moisture_pct}%)`
-        : 'Historical data unavailable.',
-      moistureData?.disclaimer || '',
+        ? `${t('farming.avgMoisture')}: ${moistureData.summary.avg_volume_pct_15cm}% (${t('farming.peakMonth')}: ${formatMonthLabel(moistureData.summary.peak_moisture_month, language)} ${moistureData.summary.peak_moisture_pct}%)`
+        : t('farming.reportMoistureUnavailable'),
     ];
 
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
@@ -316,15 +239,17 @@ export default function SmartFarming({ onBack, language = 'en' }) {
     URL.revokeObjectURL(url);
   }
 
+  const districtDisplay = formatDistrict(moistureData?.selected_district || district, language);
+
   return (
     <main className="module-page">
       <div className="module-topbar">
-        <button className="back-button" onClick={onBack}>
-          <ArrowLeft size={18} /> {ui.back}
+        <button type="button" className="back-button" onClick={onBack}>
+          <ArrowLeft size={18} /> {t('backToDashboard')}
         </button>
 
         <span className="farming-tag">
-          <Sparkles size={15} /> {ui.tag}
+          <Sparkles size={15} /> {t('farming.tag')}
         </span>
       </div>
 
@@ -332,18 +257,18 @@ export default function SmartFarming({ onBack, language = 'en' }) {
         <span className="farming-icon">
           <Sprout size={32} />
         </span>
-        <p className="eyebrow">{ui.eyebrow}</p>
-        <h1>{ui.title}</h1>
-        <p>{ui.sub}</p>
+        <p className="eyebrow">{t('farming.eyebrow')}</p>
+        <h1>{t('farming.title')}</h1>
+        <p>{t('farming.sub')}</p>
       </section>
 
       <div className="info-card-banner">
         <div>
-          <strong><Info size={17} /> {ui.guideTitle}</strong>
-          <p>{ui.guideDesc}</p>
+          <strong><Info size={17} /> {t('farming.guideTitle')}</strong>
+          <p>{t('farming.guideDesc')}</p>
         </div>
         <button type="button" className="secondary-btn" onClick={() => setShowGuide((v) => !v)}>
-          {showGuide ? ui.hideGuide : ui.showGuide}
+          {showGuide ? t('farming.hideGuide') : t('farming.showGuide')}
         </button>
       </div>
 
@@ -352,7 +277,7 @@ export default function SmartFarming({ onBack, language = 'en' }) {
           {FIELD_META.map((f) => (
             <div className="guide-item" key={f.name}>
               <strong>{pickLang(language, f.label)}</strong>
-              <span className="unit-pill">{f.unit}</span>
+              <span className="unit-pill">{getFieldUnit(f)}</span>
               <p>{pickLang(language, f.help)}</p>
             </div>
           ))}
@@ -361,7 +286,7 @@ export default function SmartFarming({ onBack, language = 'en' }) {
 
       <div className="card-panel preset-bar">
         <div>
-          <strong>{ui.presetsTitle}</strong>
+          <strong>{t('farming.presetsTitle')}</strong>
           <div className="preset-chips">
             {SAMPLE_PRESETS.map((preset) => (
               <button
@@ -377,10 +302,10 @@ export default function SmartFarming({ onBack, language = 'en' }) {
         </div>
 
         <label className="form-field district-picker">
-          <span><MapPin size={15} /> {ui.districtLabel}</span>
+          <span><MapPin size={15} /> {t('farming.districtLabel')}</span>
           <select value={district} onChange={(e) => setDistrict(e.target.value)}>
             {KARNATAKA_DISTRICTS_LIST.map((d) => (
-              <option key={d} value={d}>{d}</option>
+              <option key={d} value={d}>{formatDistrict(d, language)}</option>
             ))}
           </select>
         </label>
@@ -389,8 +314,8 @@ export default function SmartFarming({ onBack, language = 'en' }) {
       <div className="farming-layout">
         <form className="farming-form" onSubmit={predictCrop}>
           <div className="form-heading">
-            <h2>{ui.formTitle}</h2>
-            <p>{ui.formSub}</p>
+            <h2>{t('farming.formTitle')}</h2>
+            <p>{t('farming.formSub')}</p>
           </div>
 
           <div className="farming-fields">
@@ -413,7 +338,7 @@ export default function SmartFarming({ onBack, language = 'en' }) {
                       onChange={(e) => updateValue(field.name, e.target.value)}
                       required
                     />
-                    <span>{field.unit}</span>
+                    <span>{getFieldUnit(field)}</span>
                   </span>
                   <small className="field-hint">{pickLang(language, field.help)}</small>
                 </label>
@@ -423,9 +348,9 @@ export default function SmartFarming({ onBack, language = 'en' }) {
 
           <button className="primary-btn predict-button" type="submit" disabled={loading}>
             {loading ? (
-              <><LoaderCircle className="spin" size={19} /> {ui.predicting}</>
+              <><LoaderCircle className="spin" size={19} /> {t('farming.predicting')}</>
             ) : (
-              <><Sparkles size={18} /> {ui.predictBtn}</>
+              <><Sparkles size={18} /> {t('farming.predictBtn')}</>
             )}
           </button>
 
@@ -436,54 +361,66 @@ export default function SmartFarming({ onBack, language = 'en' }) {
           {!result ? (
             <div className="prediction-empty">
               <span className="prediction-empty-icon"><Sprout size={42} /></span>
-              <h2>{ui.emptyTitle}</h2>
-              <p>{ui.emptyDesc}</p>
+              <h2>{t('farming.emptyTitle')}</h2>
+              <p>{t('farming.emptyDesc')}</p>
               <div className="prediction-tip">
-                <CheckCircle2 size={18} /> {ui.emptyTip}
+                <CheckCircle2 size={18} /> {t('farming.emptyTip')}
               </div>
             </div>
           ) : (
             <div className="prediction-result">
               <div className="result-header-row">
-                <span className="eyebrow">{ui.completeTag}</span>
+                <span className="eyebrow">{t('farming.completeTag')}</span>
                 <div className="action-btn-group no-print">
                   <button type="button" className="icon-chip-btn" onClick={() => window.print()}>
-                    <Printer size={15} /> Print
+                    <Printer size={15} /> {t('farming.printBtn')}
                   </button>
                   <button type="button" className="icon-chip-btn" onClick={downloadReport}>
-                    <Download size={15} /> Download
+                    <Download size={15} /> {t('farming.downloadBtn')}
                   </button>
                 </div>
               </div>
 
               <div className="result-crop-icon"><Sprout size={35} /></div>
-              <p className="result-label">{ui.topRec}</p>
-              <h2>{result.recommended_crop}</h2>
+              <p className="result-label">{t('farming.topRec')}</p>
+              <h2>{formatCropName(result.recommended_crop, language)}</h2>
 
               <div className="result-method">
                 <CheckCircle2 size={17} />
-                {result.method} • {result.records_used?.toLocaleString()} records ({result.unique_crops || 22} crops)
+                {t('farming.recordsSummary', {
+                  method: t('farming.knnMethodLabel'),
+                  records: result.records_used?.toLocaleString() || '2,200',
+                  crops: result.unique_crops || 22,
+                })}
               </div>
 
-              <h3>{ui.nearestTitle}</h3>
+              <p className="knn-explanation">
+                {t('farming.knnExplanation', {
+                  crop: formatCropName(result.recommended_crop, language),
+                  votes: result.alternatives[0]?.votes ?? 5,
+                  pct: result.alternatives[0]?.percentage ?? 100,
+                  records: result.records_used?.toLocaleString() || '2,200',
+                })}
+              </p>
+
+              <h3>{t('farming.nearestTitle')}</h3>
 
               {result.alternatives.map((item) => (
                 <div className="crop-match" key={item.crop}>
                   <div className="crop-match-info">
-                    <span>{item.crop}</span>
-                    <strong>{item.votes} / 5 {ui.votesLabel}</strong>
+                    <span>{formatCropName(item.crop, language)}</span>
+                    <strong>{item.votes} / 5 {t('farming.votesLabel')}</strong>
                   </div>
                   <div className="match-bar">
                     <span style={{ width: `${item.percentage}%` }} />
                   </div>
-                  <small>{item.percentage}% {ui.voteShare}</small>
+                  <small>{item.percentage}% {t('farming.voteShare')}</small>
                 </div>
               ))}
 
               <div className="result-disclaimer">
-                <strong><AlertTriangle size={14} /> {ui.voteNoteTitle}</strong>{' '}
-                {result.vote_note ||
-                  'Vote percentages show how many of the 5 closest historical dataset records matched each crop—they are NOT guaranteed crop success probabilities.'}
+                <strong><AlertTriangle size={14} /> {t('farming.voteNoteTitle')}</strong>{' '}
+                {t('farming.voteNoteDefault')}
               </div>
             </div>
           )}
@@ -493,22 +430,21 @@ export default function SmartFarming({ onBack, language = 'en' }) {
       <section className="card-panel moisture-section">
         <div className="moisture-header">
           <div>
-            <span className="eyebrow"><BarChart3 size={15} /> {ui.moistureTag}</span>
-            <h2>{moistureData?.selected_district || district} — {ui.moistureSub}</h2>
+            <span className="eyebrow"><BarChart3 size={15} /> {t('farming.moistureTag')}</span>
+            <h2>{districtDisplay} — {t('farming.moistureSub')}</h2>
           </div>
 
           <span className="badge badge-warning">
-            <AlertTriangle size={14} /> {ui.moistureBadge}
+            <AlertTriangle size={14} /> {t('farming.moistureBadge')}
           </span>
         </div>
 
         <p className="disclaimer-strip">
-          {moistureData?.disclaimer ||
-            'Historical 2020 dataset only (Jan 2020 - Sep 2020 at 15 cm depth). These measurements do NOT represent current or live soil moisture.'}
+          {language === 'en' && moistureData?.disclaimer ? moistureData.disclaimer : t('farming.moistureDisclaimer')}
         </p>
 
         {moistureLoading && (
-          <div className="center-state"><LoaderCircle className="spin" size={24} /> Loading 2020 district records...</div>
+          <div className="center-state"><LoaderCircle className="spin" size={24} /> {t('farming.moistureLoading')}</div>
         )}
 
         {moistureError && <div className="farming-error">{moistureError}</div>}
@@ -517,24 +453,24 @@ export default function SmartFarming({ onBack, language = 'en' }) {
           <>
             <div className="stats-grid-4">
               <div className="stat-box">
-                <small>2020 Avg Moisture %</small>
+                <small>{t('farming.avgMoisture')}</small>
                 <strong>{moistureData.summary.avg_volume_pct_15cm}%</strong>
               </div>
               <div className="stat-box">
-                <small>Peak Month (2020)</small>
-                <strong>{moistureData.summary.peak_moisture_month} ({moistureData.summary.peak_moisture_pct}%)</strong>
+                <small>{t('farming.peakMonth')}</small>
+                <strong>{formatMonthLabel(moistureData.summary.peak_moisture_month, language)} ({moistureData.summary.peak_moisture_pct}%)</strong>
               </div>
               <div className="stat-box">
-                <small>Driest Month (2020)</small>
-                <strong>{moistureData.summary.lowest_moisture_month} ({moistureData.summary.lowest_moisture_pct}%)</strong>
+                <small>{t('farming.driestMonth')}</small>
+                <strong>{formatMonthLabel(moistureData.summary.lowest_moisture_month, language)} ({moistureData.summary.lowest_moisture_pct}%)</strong>
               </div>
               <div className="stat-box">
-                <small>2020 Daily Records</small>
+                <small>{t('farming.dailyRecords')}</small>
                 <strong>{moistureData.district_records} / {moistureData.total_dataset_records}</strong>
               </div>
             </div>
 
-            <div className="moisture-chart" role="img" aria-label="2020 Monthly Soil Moisture Chart">
+            <div className="moisture-chart" role="img" aria-label={t('farming.moistureTag')}>
               {moistureData.monthly_trends.map((m) => {
                 const maxBar = 50;
                 const distHeight = Math.min(100, Math.round((m.avg_volume_pct_15cm / maxBar) * 100));
@@ -545,25 +481,25 @@ export default function SmartFarming({ onBack, language = 'en' }) {
                       <div
                         className="bar-district"
                         style={{ height: `${distHeight}%` }}
-                        title={`${moistureData.selected_district}: ${m.avg_volume_pct_15cm}% (${m.observations} days)`}
+                        title={`${districtDisplay}: ${m.avg_volume_pct_15cm}% (${m.observations} ${t('farming.daysLabel')})`}
                       >
                         <span>{m.avg_volume_pct_15cm}%</span>
                       </div>
                       <div
                         className="bar-state"
                         style={{ height: `${stateHeight}%` }}
-                        title={`Karnataka Avg: ${m.state_avg_volume_pct_15cm}%`}
+                        title={`${t('farming.legendState')}: ${m.state_avg_volume_pct_15cm}%`}
                       />
                     </div>
-                    <small className="chart-label">{m.label.replace(' 2020', '')}</small>
+                    <small className="chart-label">{formatMonthLabel(m.label.replace(' 2020', ''), language)}</small>
                   </div>
                 );
               })}
             </div>
 
             <div className="chart-legend">
-              <span><i className="dot-district" /> {moistureData.selected_district} (2020 Avg %)</span>
-              <span><i className="dot-state" /> Karnataka 30-District Avg (2020 %)</span>
+              <span><i className="dot-district" /> {t('farming.legendDistrict', { district: districtDisplay })}</span>
+              <span><i className="dot-state" /> {t('farming.legendState')}</span>
             </div>
           </>
         )}

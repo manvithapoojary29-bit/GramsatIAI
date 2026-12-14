@@ -4,44 +4,17 @@ import {
   Bookmark, FileText, LoaderCircle, CheckCircle2, AlertCircle
 } from 'lucide-react';
 import { apiGet, apiPost, isMissingTableError } from '../utils/api';
-import { KARNATAKA_DISTRICTS_LIST, pickLang } from '../utils/i18n';
+import { KARNATAKA_DISTRICTS_LIST, formatDistrict } from '../i18n';
+import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../context/AuthContext';
 
-const UI = {
-  en: {
-    back: 'Back to Dashboard',
-    tag: 'VERIFIED PORTALS & RESUME AI',
-    eyebrow: 'JOBS & EMPLOYMENT',
-    title: 'Karnataka Employment, Skills & Resume Assistant',
-    sub: 'Search verified Karnataka & national job portals, build your skill profile with AI resume suggestions, and track applications.',
-    tabPortals: 'Official Portals & Training',
-    tabResume: 'Resume & Skill Matcher',
-  },
-  kn: {
-    back: 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ',
-    tag: 'ಅಧಿಕೃತ ಉದ್ಯೋಗ ಪೋರ್ಟಲ್‌ಗಳು + ರೆಸ್ಯೂಮ್ AI',
-    eyebrow: 'ಉದ್ಯೋಗ ಮತ್ತು ಕೌಶಲ್ಯ',
-    title: 'ಕರ್ನಾಟಕ ಉದ್ಯೋಗ ಮಾರ್ಗದರ್ಶನ ಮತ್ತು ಕೌಶಲ್ಯ ಸಹಾಯಕ',
-    sub: 'KPSC, NCS, ಕೌಶಲ್ಯ ಕರ್ನಾಟಕ ಮತ್ತು RSETI ಪೋರ್ಟಲ್‌ಗಳನ್ನು ಹುಡುಕಿ, ಕೌಶಲ್ಯಕ್ಕೆ ತಕ್ಕಂತೆ ರೆಸ್ಯೂಮ್ ಸುಧಾರಿಸಿ ಮತ್ತು ಅರ್ಜಿಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ.',
-    tabPortals: 'ಉದ್ಯೋಗ ಪೋರ್ಟಲ್‌ಗಳು',
-    tabResume: 'ರೆಸ್ಯೂಮ್ ಮತ್ತು ಕೌಶಲ್ಯ AI',
-  },
-  hi: {
-    back: 'डैशबोर्ड पर वापस जाएँ',
-    tag: 'सत्यापित पोर्टल व रिज़्यूमे AI',
-    eyebrow: 'रोजगार व कौशल',
-    title: 'कर्नाटक रोजगार, कौशल व रिज़्यूमे सहायक',
-    sub: 'सत्यापित KPSC, NCS, कौशल कर्नाटक और RSETI पोर्टल खोजें, AI रिज़्यूमे सुझाव प्राप्त करें और आवेदन ट्रैक करें।',
-    tabPortals: 'आधिकारिक पोर्टल व प्रशिक्षण',
-    tabResume: 'रिज़्यूमे व कौशल मिलान',
-  },
-};
+const APP_STATUSES = ['Saved', 'Applied', 'Interview', 'Archived'];
 
-export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
+export default function Jobs({ onBack, onRequireAuth }) {
   const { user, profile } = useAuth();
+  const { language, t } = useLanguage();
   const isKn = language === 'kn';
-  const ui = pickLang(language, UI);
 
   const [tab, setTab] = useState('portals');
   const [q, setQ] = useState('');
@@ -50,7 +23,6 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
   const [portalsData, setPortalsData] = useState({ total: 0, portals: [], liveVacanciesDisclaimer: '' });
   const [loading, setLoading] = useState(false);
 
-  // Resume / Profile Builder
   const [jobProfile, setJobProfile] = useState({
     fullName: profile?.full_name || '',
     district: profile?.district || 'MYSORE',
@@ -64,7 +36,6 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
   const [analyzing, setAnalyzing] = useState(false);
   const [profileNotice, setProfileNotice] = useState('');
 
-  // Saved Jobs Tracker
   const [savedJobs, setSavedJobs] = useState([]);
   const [savedNotice, setSavedNotice] = useState('');
 
@@ -138,13 +109,9 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
           { onConflict: 'user_id' }
         );
         if (error) {
-          setProfileNotice(
-            isMissingTableError(error)
-              ? 'Analysis complete. Run Supabase SQL migration to persist job profile.'
-              : error.message
-          );
+          setProfileNotice(isMissingTableError(error) ? t('jobs.migrationProfileMsg') : error.message);
         } else {
-          setProfileNotice(isKn ? 'ರೆಸ್ಯೂಮ್ ಪ್ರೊಫೈಲ್ ಉಳಿಸಲಾಗಿದೆ!' : 'Profile saved to Supabase and analyzed.');
+          setProfileNotice(t('jobs.profileSavedMsg'));
         }
       }
     } finally {
@@ -179,11 +146,11 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
       .single();
 
     if (error) {
-      setSavedNotice(isMissingTableError(error) ? 'Run Supabase SQL migration to save jobs.' : error.message);
+      setSavedNotice(isMissingTableError(error) ? t('jobs.migrationSaveMsg') : error.message);
       return;
     }
     setSavedJobs((prev) => [data, ...prev.filter((j) => j.job_id !== portal.id)]);
-    setSavedNotice(`Saved "${portal.title}" to your application tracker.`);
+    setSavedNotice(t('jobs.savedPortalMsg', { title: isKn && portal.kannadaTitle ? portal.kannadaTitle : portal.title }));
   }
 
   async function updateSavedStatus(id, status) {
@@ -201,11 +168,11 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
   return (
     <main className="module-page">
       <div className="module-topbar">
-        <button className="back-button" onClick={onBack}>
-          <ArrowLeft size={18} /> {ui.back}
+        <button type="button" className="back-button" onClick={onBack}>
+          <ArrowLeft size={18} /> {t('backToDashboard')}
         </button>
         <span className="farming-tag">
-          <BriefcaseBusiness size={15} /> {ui.tag}
+          <BriefcaseBusiness size={15} /> {t('jobs.tag')}
         </span>
       </div>
 
@@ -213,29 +180,30 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
         <span className="service-icon yellow big-icon">
           <BriefcaseBusiness size={32} />
         </span>
-        <p className="eyebrow">{ui.eyebrow}</p>
-        <h1>{ui.title}</h1>
-        <p>{ui.sub}</p>
+        <p className="eyebrow">{t('jobs.eyebrow')}</p>
+        <h1>{t('jobs.title')}</h1>
+        <p>{t('jobs.sub')}</p>
       </section>
 
       <div className="disclaimer-banner">
         <AlertCircle size={18} />
         <div>
-          <strong>Transparency Notice:</strong>{' '}
-          {portalsData.liveVacanciesDisclaimer ||
-            'Gram Sathi AI does not invent mock job vacancies, salaries, or deadlines. Every portal below displays its official source and verification date (2026-11-27).'}
+          <strong>{t('jobs.noticeTitle')}</strong>{' '}
+          {language === 'en' && portalsData.liveVacanciesDisclaimer
+            ? portalsData.liveVacanciesDisclaimer
+            : t('jobs.noticeDefault')}
         </div>
       </div>
 
       <div className="tab-pills center-tabs">
         <button type="button" className={tab === 'portals' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('portals')}>
-          <Search size={16} /> {ui.tabPortals}
+          <Search size={16} /> {t('jobs.tabPortals')}
         </button>
         <button type="button" className={tab === 'resume' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('resume')}>
-          <FileText size={16} /> {ui.tabResume}
+          <FileText size={16} /> {t('jobs.tabResume')}
         </button>
         <button type="button" className={tab === 'tracker' ? 'tab-pill active' : 'tab-pill'} onClick={() => setTab('tracker')}>
-          <Bookmark size={16} /> {pickLang(language, { en: `Application Tracker (${savedJobs.length})`, kn: `ಅರ್ಜಿ ಟ್ರ್ಯಾಕರ್ (${savedJobs.length})`, hi: `आवेदन ट्रैकर (${savedJobs.length})` })}
+          <Bookmark size={16} /> {t('jobs.tabTracker', { count: savedJobs.length })}
         </button>
       </div>
 
@@ -250,40 +218,44 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder={isKn ? 'ಉದ್ಯೋಗ, ಕೌಶಲ್ಯ, KPSC, ತರಬೇತಿ ಹುಡುಕಿ...' : 'Search by role, skill, KPSC, apprenticeship, dairy...'}
+                placeholder={t('jobs.searchPh')}
               />
             </label>
             <div className="filter-selects">
               <select value={sector} onChange={(e) => setSector(e.target.value)}>
-                <option value="All">All Sectors</option>
-                <option value="Government">Government</option>
-                <option value="Private">Private</option>
-                <option value="Skill & Employment">Skill Training</option>
-                <option value="Self-Employment">Self-Employment</option>
+                <option value="All">{t('jobs.allSectors')}</option>
+                <option value="Government">{t('jobs.sectorGov')}</option>
+                <option value="Private">{t('jobs.sectorPriv')}</option>
+                <option value="Skill & Employment">{t('jobs.sectorSkill')}</option>
+                <option value="Self-Employment">{t('jobs.sectorSelf')}</option>
               </select>
               <select value={qualification} onChange={(e) => setQualification(e.target.value)}>
-                <option value="">All Qualifications</option>
-                <option value="10th">10th / SSLC</option>
-                <option value="PUC">PUC / 12th</option>
-                <option value="ITI">ITI / Vocational</option>
-                <option value="Diploma">Diploma</option>
-                <option value="Graduate">Graduate</option>
+                <option value="">{t('jobs.allQuals')}</option>
+                <option value="10th">{t('jobs.qual10')}</option>
+                <option value="PUC">{t('jobs.qualPuc')}</option>
+                <option value="ITI">{t('jobs.qualIti')}</option>
+                <option value="Diploma">{t('jobs.qualDip')}</option>
+                <option value="Graduate">{t('jobs.qualGrad')}</option>
               </select>
             </div>
           </section>
 
           {loading ? (
-            <div className="center-state"><LoaderCircle className="spin" size={24} /> Loading verified portals...</div>
+            <div className="center-state">
+              <LoaderCircle className="spin" size={24} /> {t('jobs.loadingPortals')}
+            </div>
           ) : (
             <div className="cards-grid">
               {portalsData.portals.map((p) => (
                 <article className="data-card" key={p.id}>
                   <div className="card-top-badges">
                     <span className="badge badge-scope">{p.sector}</span>
-                    <span className="badge badge-verified">Verified {p.lastUpdated}</span>
+                    <span className="badge badge-verified">{t('jobs.verifiedOn', { date: p.lastUpdated })}</span>
                   </div>
-                  <h3>{isKn ? p.kannadaTitle : p.title}</h3>
-                  <p className="card-meta">{p.location} • Qualification: {p.qualification}</p>
+                  <h3>{isKn && p.kannadaTitle ? p.kannadaTitle : p.title}</h3>
+                  <p className="card-meta">
+                    {p.location} • {t('jobs.qualificationPrefix')}: {p.qualification}
+                  </p>
                   <p className="card-excerpt">{p.description}</p>
                   <div className="chip-row">
                     {p.skills.slice(0, 4).map((sk) => (
@@ -292,10 +264,10 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
                   </div>
                   <div className="card-footer-actions">
                     <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="primary-btn btn-sm">
-                      Open Portal <ExternalLink size={14} />
+                      {t('jobs.openPortal')} <ExternalLink size={14} />
                     </a>
                     <button type="button" className="secondary-btn btn-sm" onClick={() => savePortalForLater(p)}>
-                      <Bookmark size={14} /> {isKn ? 'ಉಳಿಸಿ' : 'Save'}
+                      <Bookmark size={14} /> {t('saveBtn')}
                     </button>
                   </div>
                 </article>
@@ -308,11 +280,11 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
       {tab === 'resume' && (
         <div className="two-pane-layout">
           <form className="card-panel stack-form" onSubmit={runResumeAnalysis}>
-            <h2>{isKn ? 'ನಿಮ್ಮ ಉದ್ಯೋಗ ಪ್ರೊಫೈಲ್ / ರೆಸ್ಯೂಮ್' : 'Citizen Resume & Skill Profile'}</h2>
+            <h2>{t('jobs.resumeTitle')}</h2>
 
             <div className="two-col-grid">
               <label className="form-field">
-                <span>Full Name</span>
+                <span>{t('jobs.fullName')}</span>
                 <input
                   type="text"
                   value={jobProfile.fullName}
@@ -321,54 +293,56 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
                 />
               </label>
               <label className="form-field">
-                <span>District</span>
+                <span>{t('jobs.district')}</span>
                 <select
                   value={jobProfile.district}
                   onChange={(e) => setJobProfile({ ...jobProfile, district: e.target.value })}
                 >
-                  {KARNATAKA_DISTRICTS_LIST.map((d) => <option key={d} value={d}>{d}</option>)}
+                  {KARNATAKA_DISTRICTS_LIST.map((d) => (
+                    <option key={d} value={d}>{formatDistrict(d, language)}</option>
+                  ))}
                 </select>
               </label>
               <label className="form-field">
-                <span>Highest Qualification</span>
+                <span>{t('jobs.highestQual')}</span>
                 <select
                   value={jobProfile.educationLevel}
                   onChange={(e) => setJobProfile({ ...jobProfile, educationLevel: e.target.value })}
                 >
-                  <option value="8th / Below">8th / Primary</option>
-                  <option value="10th">10th / SSLC</option>
-                  <option value="PUC">PUC / 12th</option>
+                  <option value="8th / Below">{t('jobs.qual8')}</option>
+                  <option value="10th">{t('jobs.qual10')}</option>
+                  <option value="PUC">{t('jobs.qualPuc')}</option>
                   <option value="ITI">ITI</option>
-                  <option value="Diploma">Diploma</option>
-                  <option value="Graduate">Graduate (BA/BSc/BCom/BE)</option>
-                  <option value="Post-Graduate">Post-Graduate</option>
+                  <option value="Diploma">{t('jobs.qualDip')}</option>
+                  <option value="Graduate">{t('jobs.qualGradFull')}</option>
+                  <option value="Post-Graduate">{t('jobs.qualPg')}</option>
                 </select>
               </label>
               <label className="form-field">
-                <span>Preferred Sector</span>
+                <span>{t('jobs.preferredSector')}</span>
                 <select
                   value={jobProfile.preferredSector}
                   onChange={(e) => setJobProfile({ ...jobProfile, preferredSector: e.target.value })}
                 >
-                  <option value="Both">Both Government & Private</option>
-                  <option value="Government">Government Only</option>
-                  <option value="Private">Private Sector</option>
+                  <option value="Both">{t('jobs.prefBoth')}</option>
+                  <option value="Government">{t('jobs.prefGov')}</option>
+                  <option value="Private">{t('jobs.prefPriv')}</option>
                 </select>
               </label>
             </div>
 
             <label className="form-field">
-              <span>Skills (comma-separated)</span>
+              <span>{t('jobs.skillsLabel')}</span>
               <input
                 type="text"
                 value={jobProfile.skills}
                 onChange={(e) => setJobProfile({ ...jobProfile, skills: e.target.value })}
-                placeholder="e.g., Tally, Kannada typing, Pump repair, Dairy farming"
+                placeholder={t('jobs.skillsPh')}
               />
             </label>
 
             <label className="form-field">
-              <span>Experience (Years)</span>
+              <span>{t('jobs.experienceLabel')}</span>
               <input
                 type="number"
                 min={0}
@@ -380,12 +354,12 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
             </label>
 
             <label className="form-field">
-              <span>Resume Summary / Work Background</span>
+              <span>{t('jobs.summaryLabel')}</span>
               <textarea
                 rows={4}
                 value={jobProfile.resumeSummary}
                 onChange={(e) => setJobProfile({ ...jobProfile, resumeSummary: e.target.value })}
-                placeholder="Write 2–4 sentences about your training, languages known, and work experience..."
+                placeholder={t('jobs.summaryPh')}
               />
             </label>
 
@@ -393,7 +367,7 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
 
             <button type="submit" className="primary-btn full-width" disabled={analyzing}>
               {analyzing ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
-              {isKn ? 'ರೆಸ್ಯೂಮ್ ವಿಶ್ಲೇಷಿಸಿ ಮತ್ತು ಉಳಿಸಿ' : 'Analyze Resume & Match Opportunities'}
+              {t('jobs.analyzeBtn')}
             </button>
           </form>
 
@@ -401,33 +375,35 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
             {!analysis ? (
               <div className="empty-box">
                 <Sparkles size={32} />
-                <h3>AI Resume Feedback & Skill Recommendations</h3>
-                <p>Fill in your profile to get readiness tips, recommended official portals, and related Karnataka livelihood schemes.</p>
+                <h3>{t('jobs.feedbackTitle')}</h3>
+                <p>{t('jobs.feedbackDesc')}</p>
               </div>
             ) : (
               <div>
                 <div className="stat-box inline-stat">
-                  <small>Profile Readiness Score</small>
+                  <small>{t('jobs.readinessScore')}</small>
                   <strong>{analysis.readinessScore} / 100</strong>
                 </div>
 
-                <h4 className="mt-16">Actionable Resume Suggestions</h4>
+                <h4 className="mt-16">{t('jobs.suggestionsTitle')}</h4>
                 {analysis.suggestions.length === 0 ? (
-                  <p className="alert-success"><CheckCircle2 size={16} /> Your profile covers all key sections clearly!</p>
+                  <p className="alert-success">
+                    <CheckCircle2 size={16} /> {t('jobs.profileCoversAll')}
+                  </p>
                 ) : (
                   <ul className="reason-list neutral">
                     {analysis.suggestions.map((s, i) => <li key={i}>{s}</li>)}
                   </ul>
                 )}
 
-                <h4 className="mt-16">Best Matching Official Portals</h4>
+                <h4 className="mt-16">{t('jobs.bestPortalsTitle')}</h4>
                 <div className="stack-list">
                   {analysis.recommendedPortals.map((rp) => (
                     <div className="match-card" key={rp.id}>
-                      <strong>{rp.title}</strong>
+                      <strong>{isKn && rp.kannadaTitle ? rp.kannadaTitle : rp.title}</strong>
                       <p className="card-meta">{rp.matchReasons.join(' • ') || rp.sector}</p>
                       <a href={rp.sourceUrl} target="_blank" rel="noreferrer" className="secondary-btn btn-sm inline-btn">
-                        Visit {rp.sourceName} <ExternalLink size={13} />
+                        {t('jobs.visitSource', { name: rp.sourceName })} <ExternalLink size={13} />
                       </a>
                     </div>
                   ))}
@@ -440,14 +416,16 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
 
       {tab === 'tracker' && (
         <section className="card-panel">
-          <h2>{isKn ? 'ಉಳಿಸಿದ ಉದ್ಯೋಗ ಮತ್ತು ಅರ್ಜಿ ಟ್ರ್ಯಾಕರ್' : 'Saved Opportunities & Application Tracker'}</h2>
+          <h2>{t('jobs.trackerTitle')}</h2>
           {!user ? (
             <div className="empty-box">
-              <p>Sign in to save portals and track your applications.</p>
-              <button type="button" className="primary-btn" onClick={() => onRequireAuth?.()}>Sign In</button>
+              <p>{t('jobs.trackerSignIn')}</p>
+              <button type="button" className="primary-btn" onClick={() => onRequireAuth?.()}>
+                {t('signInRequiredBtn')}
+              </button>
             </div>
           ) : savedJobs.length === 0 ? (
-            <div className="empty-box">No saved job portals yet. Save any portal from the directory tab.</div>
+            <div className="empty-box">{t('jobs.trackerEmpty')}</div>
           ) : (
             <div className="stack-list">
               {savedJobs.map((job) => (
@@ -457,7 +435,7 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
                     <p className="card-meta">{job.organization} • {job.sector} • {job.location}</p>
                     {job.source_url && (
                       <a href={job.source_url} target="_blank" rel="noreferrer" className="link-inline">
-                        Open Official Portal <ExternalLink size={13} />
+                        {t('officialPortal')} <ExternalLink size={13} />
                       </a>
                     )}
                   </div>
@@ -465,10 +443,11 @@ export default function Jobs({ onBack, language = 'en', onRequireAuth }) {
                     value={job.application_status}
                     onChange={(e) => updateSavedStatus(job.id, e.target.value)}
                   >
-                    <option value="Saved">Saved</option>
-                    <option value="Applied">Applied</option>
-                    <option value="Interview">Interview</option>
-                    <option value="Archived">Archived</option>
+                    {APP_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {t(`jobs.appStatuses.${st}`)}
+                      </option>
+                    ))}
                   </select>
                 </div>
               ))}

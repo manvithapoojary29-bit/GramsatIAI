@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { X, ShieldCheck, UserCheck, LoaderCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { KARNATAKA_DISTRICTS_LIST, TEXT } from '../utils/i18n';
+import { useLanguage } from '../context/LanguageContext';
+import { KARNATAKA_DISTRICTS_LIST, formatDistrict } from '../i18n';
 
-export default function AuthModal({ onClose, language = 'en' }) {
+export default function AuthModal({ onClose, language = 'en', onLogout }) {
   const { user, profile, signIn, signUp, signOut, updateProfile } = useAuth();
-  const t = TEXT[language] || TEXT.en;
+  const { t } = useLanguage();
   const [mode, setMode] = useState('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,12 +39,12 @@ export default function AuthModal({ onClose, language = 'en' }) {
         if (res.session) {
           onClose();
         } else {
-          setNotice(t.authAccountCreated);
+          setNotice(t('authAccountCreated'));
           setMode('signin');
         }
       }
     } catch (err) {
-      setError(err.message || 'Authentication failed.');
+      setError(err.message || t('authFailed'));
     } finally {
       setBusy(false);
     }
@@ -62,9 +63,9 @@ export default function AuthModal({ onClose, language = 'en' }) {
         phone: phone.trim(),
         preferred_language: language,
       });
-      setNotice(t.authProfileSaved);
+      setNotice(t('authProfileSaved'));
     } catch (err) {
-      setError(err.message || 'Unable to update profile.');
+      setError(err.message || t('authProfileUpdateError'));
     } finally {
       setBusy(false);
     }
@@ -73,7 +74,7 @@ export default function AuthModal({ onClose, language = 'en' }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <section className="module-modal auth-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose} aria-label={t.close}>
+        <button className="modal-close" onClick={onClose} aria-label={t('close')}>
           <X size={20} />
         </button>
 
@@ -82,14 +83,17 @@ export default function AuthModal({ onClose, language = 'en' }) {
             <span className="assistant-modal-icon">
               <UserCheck size={28} />
             </span>
-            <h2>{t.authProfileTitle}</h2>
+            <h2>{t('authProfileTitle')}</h2>
             <p className="muted-sm">
-              {user.email} {profile?.role === 'admin' && <span className="badge badge-verified">Admin</span>}
+              {user.email}{' '}
+              {profile?.role === 'admin' && (
+                <span className="badge badge-verified">{t('authAdminBadge')}</span>
+              )}
             </p>
 
             <form className="stack-form mt-12" onSubmit={handleProfileSave}>
               <label className="form-field">
-                <span>{t.authFullName}</span>
+                <span>{t('authFullName')}</span>
                 <input
                   type="text"
                   value={fullName}
@@ -99,30 +103,32 @@ export default function AuthModal({ onClose, language = 'en' }) {
               </label>
               <div className="two-col-grid">
                 <label className="form-field">
-                  <span>{t.authDistrict}</span>
+                  <span>{t('authDistrict')}</span>
                   <select value={district} onChange={(e) => setDistrict(e.target.value)}>
                     {KARNATAKA_DISTRICTS_LIST.map((d) => (
-                      <option key={d} value={d}>{d}</option>
+                      <option key={d} value={d}>
+                        {formatDistrict(d, language)}
+                      </option>
                     ))}
                   </select>
                 </label>
                 <label className="form-field">
-                  <span>{t.authVillage}</span>
+                  <span>{t('authVillage')}</span>
                   <input
                     type="text"
                     value={village}
                     onChange={(e) => setVillage(e.target.value)}
-                    placeholder="Optional"
+                    placeholder={t('authVillagePlaceholder')}
                   />
                 </label>
               </div>
               <label className="form-field">
-                <span>{t.authPhone}</span>
+                <span>{t('authPhone')}</span>
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="10-digit mobile"
+                  placeholder={t('authPhonePlaceholder')}
                 />
               </label>
 
@@ -132,17 +138,21 @@ export default function AuthModal({ onClose, language = 'en' }) {
               <div className="modal-actions-row">
                 <button type="submit" className="primary-btn" disabled={busy}>
                   {busy ? <LoaderCircle className="spin" size={17} /> : null}
-                  {t.authSaveProfile}
+                  {t('authSaveProfile')}
                 </button>
                 <button
                   type="button"
                   className="secondary-btn"
                   onClick={async () => {
-                    await signOut();
-                    onClose();
+                    if (onLogout) {
+                      await onLogout();
+                    } else {
+                      await signOut();
+                      onClose();
+                    }
                   }}
                 >
-                  {t.signOut}
+                  {t('logout')}
                 </button>
               </div>
             </form>
@@ -152,8 +162,8 @@ export default function AuthModal({ onClose, language = 'en' }) {
             <span className="assistant-modal-icon">
               <ShieldCheck size={28} />
             </span>
-            <h2>{mode === 'signin' ? t.authSignInTitle : t.authSignUpTitle}</h2>
-            <p className="muted-sm">{t.authDesc}</p>
+            <h2>{mode === 'signin' ? t('authSignInTitle') : t('authSignUpTitle')}</h2>
+            <p className="muted-sm">{t('authDesc')}</p>
 
             <div className="tab-pills">
               <button
@@ -161,14 +171,14 @@ export default function AuthModal({ onClose, language = 'en' }) {
                 className={mode === 'signin' ? 'tab-pill active' : 'tab-pill'}
                 onClick={() => { setMode('signin'); setError(''); }}
               >
-                {t.authSignInTab}
+                {t('authSignInTab')}
               </button>
               <button
                 type="button"
                 className={mode === 'signup' ? 'tab-pill active' : 'tab-pill'}
                 onClick={() => { setMode('signup'); setError(''); }}
               >
-                {t.authSignUpTab}
+                {t('authSignUpTab')}
               </button>
             </div>
 
@@ -176,20 +186,22 @@ export default function AuthModal({ onClose, language = 'en' }) {
               {mode === 'signup' && (
                 <>
                   <label className="form-field">
-                    <span>{t.authFullName}</span>
+                    <span>{t('authFullName')}</span>
                     <input
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g., Ramesh Gowda"
+                      placeholder={t('authFullNamePlaceholder')}
                       required
                     />
                   </label>
                   <label className="form-field">
-                    <span>{t.authDistrict}</span>
+                    <span>{t('authDistrict')}</span>
                     <select value={district} onChange={(e) => setDistrict(e.target.value)}>
                       {KARNATAKA_DISTRICTS_LIST.map((d) => (
-                        <option key={d} value={d}>{d}</option>
+                        <option key={d} value={d}>
+                          {formatDistrict(d, language)}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -197,18 +209,18 @@ export default function AuthModal({ onClose, language = 'en' }) {
               )}
 
               <label className="form-field">
-                <span>{t.authEmail}</span>
+                <span>{t('authEmail')}</span>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="citizen@example.com"
+                  placeholder={t('authEmailPlaceholder')}
                   required
                 />
               </label>
 
               <label className="form-field">
-                <span>{t.authPassword}</span>
+                <span>{t('authPassword')}</span>
                 <input
                   type="password"
                   minLength={6}
@@ -223,7 +235,7 @@ export default function AuthModal({ onClose, language = 'en' }) {
 
               <button type="submit" className="primary-btn full-width" disabled={busy}>
                 {busy ? <LoaderCircle className="spin" size={17} /> : null}
-                {mode === 'signin' ? t.authSignInTab : t.authSignUpTab}
+                {mode === 'signin' ? t('authSignInTab') : t('authSignUpTab')}
               </button>
             </form>
           </div>

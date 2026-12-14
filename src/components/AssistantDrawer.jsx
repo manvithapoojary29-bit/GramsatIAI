@@ -4,34 +4,14 @@ import {
   Database, Trash2, RotateCcw
 } from 'lucide-react';
 import { apiGet, apiPost } from '../utils/api';
-import { TEXT, LANGUAGES } from '../utils/i18n';
+import { LANGUAGES, MODULE_LABELS, pickLang } from '../i18n';
+import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../context/AuthContext';
 
-const QUICK_PROMPTS = {
-  en: [
-    'Which Karnataka schemes support farmers or rural youth?',
-    'How do I read NPK and pH for crop prediction?',
-    'Where can I find a plumber or tractor rental nearby?',
-    'Show official Karnataka scholarship portals.',
-  ],
-  kn: [
-    'ರೈತರು ಮತ್ತು ಯುವಕರಿಗೆ ಕರ್ನಾಟಕದ ಯೋಜನೆಗಳು ಯಾವುವು?',
-    'ಬೆಳೆ ಸಲಹೆಗೆ NPK ಮತ್ತು pH ಹೇಗೆ ನಮೂದಿಸಬೇಕು?',
-    'ಹತ್ತಿರದ ಪ್ಲಂಬರ್ ಅಥವಾ ಟ್ರ್ಯಾಕ್ಟರ್ ಬಾಡಿಗೆ ಎಲ್ಲಿ ಸಿಗುತ್ತದೆ?',
-    'ವಿದ್ಯಾರ್ಥಿವೇತನ ಪೋರ್ಟಲ್‌ಗಳ ಮಾಹಿತಿ ನೀಡಿ.',
-  ],
-  hi: [
-    'किसानों और ग्रामीण युवाओं के लिए कर्नाटक की योजनाएँ कौन सी हैं?',
-    'फसल सुझाव के लिए NPK और pH कैसे दर्ज करें?',
-    'पास में प्लंबर या ट्रैक्टर किराया कहाँ मिलेगा?',
-    'आधिकारिक छात्रवृत्ति पोर्टल की जानकारी दें।',
-  ],
-};
-
 export default function AssistantDrawer({ open, onClose, language = 'en', currentModule = 'home' }) {
   const { user } = useAuth();
-  const t = TEXT[language] || TEXT.en;
+  const { dict, t } = useLanguage();
   const [aiStatus, setAiStatus] = useState(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -53,6 +33,10 @@ export default function AssistantDrawer({ open, onClose, language = 'en', curren
   if (!open) return null;
 
   const activeLangLabel = LANGUAGES.find((l) => l.code === language)?.label || 'English';
+  const moduleLabel = MODULE_LABELS[currentModule]
+    ? pickLang(language, MODULE_LABELS[currentModule])
+    : currentModule;
+  const quickPrompts = Array.isArray(dict.aiQuickPrompts) ? dict.aiQuickPrompts : [];
 
   async function sendMessage(textToSend = input) {
     const clean = textToSend.trim();
@@ -100,13 +84,27 @@ export default function AssistantDrawer({ open, onClose, language = 'en', curren
         ...prev,
         {
           role: 'assistant',
-          text: `${t.aiErrorPrefix} ${err.message}`,
+          text: `${t('aiErrorPrefix')} ${err.message}`,
           mode: 'error',
         },
       ]);
     } finally {
       setSending(false);
     }
+  }
+
+  const badgeTranslationMap = {
+    'Verified from official source': t('schemes.statusVerified'),
+    'Needs verification': t('schemes.statusNeedsVerification'),
+    'Historical or outdated record': t('schemes.statusHistorical'),
+    Government: t('jobs.sectorGov'),
+    Private: t('jobs.sectorPriv'),
+    'Skill & Employment': t('jobs.sectorSkill'),
+    'Self-Employment': t('jobs.sectorSelf'),
+  };
+
+  function translateSourceBadge(badge) {
+    return badgeTranslationMap[badge] || badge;
   }
 
   return (
@@ -116,12 +114,12 @@ export default function AssistantDrawer({ open, onClose, language = 'en', curren
           <div className="assistant-title-wrap">
             <span className="assistant-modal-icon"><Bot size={22} /></span>
             <div>
-              <h2>Gram Sathi AI</h2>
+              <h2>{t('aiTitle')}</h2>
               <small>
                 {aiStatus?.configured ? (
-                  <><Sparkles size={12} /> {t.aiModeGenerative} ({aiStatus.provider})</>
+                  <><Sparkles size={12} /> {t('aiModeGenerative')} ({aiStatus.provider})</>
                 ) : (
-                  <><Database size={12} /> {t.aiModeFallback}</>
+                  <><Database size={12} /> {t('aiModeFallback')}</>
                 )}
               </small>
             </div>
@@ -132,26 +130,26 @@ export default function AssistantDrawer({ open, onClose, language = 'en', curren
                 type="button"
                 className="modal-close static-close"
                 onClick={() => { setMessages([]); setLastFailedPrompt(''); }}
-                title={t.aiClearChat}
-                aria-label={t.aiClearChat}
+                title={t('aiClearChat')}
+                aria-label={t('aiClearChat')}
               >
                 <Trash2 size={17} />
               </button>
             )}
-            <button type="button" className="modal-close static-close" onClick={onClose} aria-label={t.close}>
+            <button type="button" className="modal-close static-close" onClick={onClose} aria-label={t('close')}>
               <X size={20} />
             </button>
           </div>
         </header>
 
         <div className="assistant-context-bar">
-          <span>{t.aiContextLabel}: <strong>{currentModule}</strong></span>
-          <span>{t.aiLangLabel}: <strong>{activeLangLabel}</strong></span>
+          <span>{t('aiContextLabel')}: <strong>{moduleLabel}</strong></span>
+          <span>{t('aiLangLabel')}: <strong>{activeLangLabel}</strong></span>
         </div>
 
         <div className="assistant-messages">
           <div className="chat-bubble assistant">
-            <p className="chat-text">{t.aiGreeting}</p>
+            <p className="chat-text">{t('aiGreeting')}</p>
           </div>
 
           {messages.map((m, idx) => (
@@ -161,14 +159,14 @@ export default function AssistantDrawer({ open, onClose, language = 'en', curren
                 <div className="chat-sources">
                   {m.sources.map((src, sIdx) => (
                     <a key={sIdx} href={src.url} target="_blank" rel="noreferrer" className="chat-source-chip">
-                      {src.title} ({src.badge}) <ExternalLink size={11} />
+                      {src.title} ({translateSourceBadge(src.badge)}) <ExternalLink size={11} />
                     </a>
                   ))}
                 </div>
               )}
               {m.mode && m.mode !== 'system' && m.mode !== 'error' && (
                 <small className="chat-mode-tag">
-                  {m.mode === 'generative_ai' ? `AI (${m.model})` : t.aiModeFallback}
+                  {m.mode === 'generative_ai' ? `AI (${m.model})` : t('aiModeFallback')}
                 </small>
               )}
             </div>
@@ -180,20 +178,20 @@ export default function AssistantDrawer({ open, onClose, language = 'en', curren
               className="secondary-btn btn-sm inline-btn"
               onClick={() => sendMessage(lastFailedPrompt)}
             >
-              <RotateCcw size={14} /> {t.aiRetry}
+              <RotateCcw size={14} /> {t('aiRetry')}
             </button>
           )}
 
           {sending && (
             <div className="chat-bubble assistant">
-              <LoaderCircle className="spin" size={18} /> {t.aiSearching}
+              <LoaderCircle className="spin" size={18} /> {t('aiSearching')}
             </div>
           )}
           <div ref={bottomRef} />
         </div>
 
         <div className="quick-prompts">
-          {(QUICK_PROMPTS[language] || QUICK_PROMPTS.en).map((qp) => (
+          {quickPrompts.map((qp) => (
             <button type="button" key={qp} className="chip-btn" onClick={() => sendMessage(qp)}>
               {qp}
             </button>
@@ -211,9 +209,9 @@ export default function AssistantDrawer({ open, onClose, language = 'en', curren
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={t.aiInputPlaceholder}
+            placeholder={t('aiInputPlaceholder')}
           />
-          <button type="submit" className="primary-btn" disabled={sending} aria-label="Send">
+          <button type="submit" className="primary-btn" disabled={sending} aria-label={t('aiSendLabel')}>
             <Send size={17} />
           </button>
         </form>

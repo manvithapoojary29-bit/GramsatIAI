@@ -101,9 +101,16 @@ export function AuthProvider({ children }) {
   }
 
   async function signOut() {
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
-    setProfile(null);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error && !String(error.message || '').toLowerCase().includes('session')) {
+        throw error;
+      }
+    } finally {
+      setSession(null);
+      setUser(null);
+      setProfile(null);
+    }
   }
 
   async function updateProfile(updates) {
