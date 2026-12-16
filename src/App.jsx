@@ -21,6 +21,7 @@ import Education from './components/Education';
 import Weather from './components/Weather';
 import AssistantDrawer from './components/AssistantDrawer';
 import AuthModal from './components/AuthModal';
+import AuthPage from './components/AuthPage';
 import AdminDashboard from './components/AdminDashboard';
 import './App.css';
 
@@ -43,7 +44,8 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [activePage, setActivePage] = useState('home');
+  const [activePage, setActivePage] = useState('login');
+  const [authReturnPage, setAuthReturnPage] = useState('home');
   const [pendingScrollTarget, setPendingScrollTarget] = useState('');
 
   useEffect(() => {
@@ -91,7 +93,10 @@ function App() {
     if (!authLoading && !user && activePage === 'admin') {
       setActivePage('home');
     }
-  }, [authLoading, user, activePage]);
+    if (!authLoading && user && activePage === 'login') {
+      setActivePage(authReturnPage || 'home');
+    }
+  }, [authLoading, user, activePage, authReturnPage]);
 
   async function handleLogout() {
     try {
@@ -148,6 +153,23 @@ function App() {
       ? t('dbChecking')
       : t('dbUnavailable');
 
+  function openAuthPage(returnTo = 'home') {
+    setMenuOpen(false);
+    setAuthModalOpen(false);
+    setAuthReturnPage(returnTo === 'login' ? 'home' : returnTo);
+    setActivePage('login');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleProfileClick() {
+    setMenuOpen(false);
+    if (user) {
+      setAuthModalOpen(true);
+    } else {
+      openAuthPage(activePage);
+    }
+  }
+
   function renderActiveModule() {
     switch (activePage) {
       case 'smart-farming':
@@ -157,7 +179,7 @@ function App() {
           <GovernmentSchemes
             onBack={goHome}
             language={language}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => openAuthPage('government-schemes')}
           />
         );
       case 'local-services':
@@ -165,7 +187,7 @@ function App() {
           <LocalServices
             onBack={goHome}
             language={language}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => openAuthPage('local-services')}
           />
         );
       case 'complaints':
@@ -173,7 +195,7 @@ function App() {
           <Complaints
             onBack={goHome}
             language={language}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => openAuthPage('complaints')}
           />
         );
       case 'jobs':
@@ -181,7 +203,7 @@ function App() {
           <Jobs
             onBack={goHome}
             language={language}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => openAuthPage('jobs')}
           />
         );
       case 'marketplace':
@@ -189,7 +211,7 @@ function App() {
           <Marketplace
             onBack={goHome}
             language={language}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => openAuthPage('marketplace')}
             onOpenLocalServices={() => openModule('local-services')}
           />
         );
@@ -200,7 +222,7 @@ function App() {
           <Education
             onBack={goHome}
             language={language}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => openAuthPage('education')}
           />
         );
       case 'weather':
@@ -210,13 +232,26 @@ function App() {
           <AdminDashboard
             onBack={goHome}
             language={language}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => openAuthPage('admin')}
             onLogout={handleLogout}
           />
         );
       default:
         return null;
     }
+  }
+
+  if (activePage === 'login') {
+    return (
+      <AuthPage
+        initialMode="login"
+        onSuccess={() => {
+          setActivePage(authReturnPage || 'home');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onBackHome={goHome}
+      />
+    );
   }
 
   return (
@@ -304,13 +339,10 @@ function App() {
           <button
             type="button"
             className="auth-nav-btn"
-            onClick={() => {
-              setMenuOpen(false);
-              setAuthModalOpen(true);
-            }}
+            onClick={handleProfileClick}
           >
             <UserCheck size={16} />
-            {user ? profile?.full_name?.split(' ')[0] || t('account') : t('signIn')}
+            {user ? profile?.full_name?.split(' ')[0] || t('profile') : t('profile')}
           </button>
 
           {user && (

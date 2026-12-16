@@ -43,6 +43,7 @@ export function AuthProvider({ children }) {
             activeUser.user_metadata?.full_name ||
             activeUser.email?.split('@')[0] ||
             'Citizen',
+          phone: activeUser.user_metadata?.phone || '',
           district: activeUser.user_metadata?.district || 'MYSORE',
           preferred_language: activeUser.user_metadata?.preferred_language || 'en',
         })
@@ -84,20 +85,26 @@ export function AuthProvider({ children }) {
     return data;
   }
 
-  async function signUp({ email, password, fullName, district, preferredLanguage }) {
+  async function signUp({ email, password, fullName, phone, district, preferredLanguage }) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: {
           full_name: fullName,
-          district,
+          phone: phone || '',
+          district: district || 'MYSORE',
           preferred_language: preferredLanguage,
         },
       },
     });
     if (error) throw error;
     return data;
+  }
+
+  async function resetPassword(email) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    if (error) throw error;
   }
 
   async function signOut() {
@@ -136,6 +143,7 @@ export function AuthProvider({ children }) {
     signIn,
     signUp,
     signOut,
+    resetPassword,
     updateProfile,
     refreshProfile: () => loadProfile(user),
   };
