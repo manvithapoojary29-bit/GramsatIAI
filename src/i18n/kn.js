@@ -133,6 +133,7 @@ export const kn = {
   authProfileSaved: 'ಪ್ರೊಫೈಲ್ ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ.',
   authAccountCreated: 'ಖಾತೆ ರಚಿಸಲಾಗಿದೆ! ಅಗತ್ಯವಿದ್ದರೆ ನಿಮ್ಮ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ, ನಂತರ ಲಾಗಿನ್ ಆಗಿ.',
   authFailed: 'ಲಾಗಿನ್ ವಿಫಲವಾಗಿದೆ.',
+  authEmailRateLimited: 'ಹೆಚ್ಚು ಇಮೇಲ್ ವಿನಂತಿಗಳನ್ನು ಮಾಡಲಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸುವ ಮೊದಲು ಸ್ವಲ್ಪ ಸಮಯ ಕಾಯಿರಿ. ಶಾಶ್ವತ ಪರಿಹಾರಕ್ಕಾಗಿ Supabase ನಲ್ಲಿ ಕಸ್ಟಮ್ SMTP ಅನ್ನು ಹೊಂದಿಸಿ.',
   authProfileUpdateError: 'ಪ್ರೊಫೈಲ್ ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
   authAdminBadge: 'ನಿರ್ವಾಹಕ',
   authWelcomeBack: 'ಮತ್ತೆ ಸ್ವಾಗತ!',

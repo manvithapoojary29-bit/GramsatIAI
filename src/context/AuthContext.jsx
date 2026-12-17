@@ -80,14 +80,23 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function signIn(email, password) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password,
+    });
     if (error) throw error;
+    if (data?.session) {
+      setSession(data.session);
+      setUser(data.session.user ?? null);
+    }
     return data;
   }
 
   async function signUp({ email, password, fullName, phone, district, preferredLanguage }) {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: normalizedEmail,
       password,
       options: {
         data: {
@@ -103,7 +112,8 @@ export function AuthProvider({ children }) {
   }
 
   async function resetPassword(email) {
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail);
     if (error) throw error;
   }
 

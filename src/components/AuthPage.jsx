@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowLeft, LoaderCircle, Sprout } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, LoaderCircle, Sprout } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { getAuthErrorMessage } from '../utils/authErrors';
 
 export default function AuthPage({ initialMode = 'login', onSuccess, onBackHome }) {
   const { signIn, signUp, resetPassword } = useAuth();
@@ -12,6 +13,7 @@ export default function AuthPage({ initialMode = 'login', onSuccess, onBackHome 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -61,7 +63,7 @@ export default function AuthPage({ initialMode = 'login', onSuccess, onBackHome 
         }
       }
     } catch (err) {
-      setError(err.message || t('authFailed'));
+      setError(getAuthErrorMessage(err, t('authEmailRateLimited'), t('authFailed')));
     } finally {
       setBusy(false);
     }
@@ -79,7 +81,7 @@ export default function AuthPage({ initialMode = 'login', onSuccess, onBackHome 
       await resetPassword(email.trim());
       setNotice(t('authResetSent'));
     } catch (err) {
-      setError(err.message || t('authFailed'));
+      setError(getAuthErrorMessage(err, t('authEmailRateLimited'), t('authFailed')));
     } finally {
       setBusy(false);
     }
@@ -127,14 +129,28 @@ export default function AuthPage({ initialMode = 'login', onSuccess, onBackHome 
 
           <label className="auth-screen-field">
             <span>{t('authPassword')}</span>
-            <input
-              type="password"
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode === 'login' ? t('authLoginPasswordPh') : t('authCreatePasswordPh')}
-              required
-            />
+            <div className="password-input-wrap">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === 'login' ? t('authLoginPasswordPh') : t('authCreatePasswordPh')}
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn password-toggle-dark"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setShowPassword((prev) => !prev);
+                }}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </label>
 
           {mode === 'login' ? (

@@ -133,6 +133,7 @@ export const hi = {
   authProfileSaved: 'प्रोफ़ाइल सफलतापूर्वक अपडेट हो गई।',
   authAccountCreated: 'खाता बन गया! यदि आवश्यक हो तो ईमेल सत्यापित करें और लॉगिन करें।',
   authFailed: 'प्रमाणीकरण विफल रहा।',
+  authEmailRateLimited: 'बहुत अधिक ईमेल अनुरोध किए गए हैं। कृपया दोबारा प्रयास करने से पहले प्रतीक्षा करें। स्थायी समाधान के लिए Supabase में कस्टम SMTP सेट करें।',
   authProfileUpdateError: 'प्रोफ़ाइल अपडेट नहीं हो सकी।',
   authAdminBadge: 'प्रशासन',
   authWelcomeBack: 'वापसी पर स्वागत है!',

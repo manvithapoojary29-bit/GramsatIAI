@@ -1,15 +1,17 @@
-import { useState } from 'react';
-import { X, ShieldCheck, UserCheck, LoaderCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { X, ShieldCheck, UserCheck, LoaderCircle, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { KARNATAKA_DISTRICTS_LIST, formatDistrict } from '../i18n';
+import { getAuthErrorMessage } from '../utils/authErrors';
 
 export default function AuthModal({ onClose, language = 'en', onLogout }) {
-  const { user, profile, signIn, signUp, signOut, updateProfile } = useAuth();
+  const { user, profile, signIn, signUp, signOut, resetPassword, updateProfile } = useAuth();
   const { t } = useLanguage();
   const [mode, setMode] = useState('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name || '');
   const [village, setVillage] = useState(profile?.village || '');
   const [district, setDistrict] = useState(profile?.district || 'MYSORE');
@@ -17,6 +19,14 @@ export default function AuthModal({ onClose, language = 'en', onLogout }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!profile) return;
+    setFullName(profile.full_name || '');
+    setVillage(profile.village || '');
+    setDistrict(profile.district || 'MYSORE');
+    setPhone(profile.phone || '');
+  }, [profile]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -44,7 +54,7 @@ export default function AuthModal({ onClose, language = 'en', onLogout }) {
         }
       }
     } catch (err) {
-      setError(err.message || t('authFailed'));
+      setError(getAuthErrorMessage(err, t('authEmailRateLimited'), t('authFailed')));
     } finally {
       setBusy(false);
     }
@@ -66,6 +76,24 @@ export default function AuthModal({ onClose, language = 'en', onLogout }) {
       setNotice(t('authProfileSaved'));
     } catch (err) {
       setError(err.message || t('authProfileUpdateError'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    setError('');
+    setNotice('');
+    if (!email.trim()) {
+      setError(t('authResetEmailPrompt'));
+      return;
+    }
+    setBusy(true);
+    try {
+      await resetPassword(email.trim());
+      setNotice(t('authResetSent'));
+    } catch (err) {
+      setError(getAuthErrorMessage(err, t('authEmailRateLimited'), t('authFailed')));
     } finally {
       setBusy(false);
     }
@@ -132,6 +160,19 @@ export default function AuthModal({ onClose, language = 'en', onLogout }) {
                 />
               </label>
 
+              {mode === 'signin' && (
+                <div className="auth-forgot-row">
+                  <button
+                    type="button"
+                    className="auth-inline-link"
+                    onClick={handleForgotPassword}
+                    disabled={busy}
+                  >
+                    {t('authForgotPassword')}
+                  </button>
+                </div>
+              )}
+
               {error && <div className="alert-error">{error}</div>}
               {notice && <div className="alert-success">{notice}</div>}
 
@@ -169,14 +210,14 @@ export default function AuthModal({ onClose, language = 'en', onLogout }) {
               <button
                 type="button"
                 className={mode === 'signin' ? 'tab-pill active' : 'tab-pill'}
-                onClick={() => { setMode('signin'); setError(''); }}
+                onClick={() => { setMode('signin'); setError(''); setNotice(''); }}
               >
                 {t('authSignInTab')}
               </button>
               <button
                 type="button"
                 className={mode === 'signup' ? 'tab-pill active' : 'tab-pill'}
-                onClick={() => { setMode('signup'); setError(''); }}
+                onClick={() => { setMode('signup'); setError(''); setNotice(''); }}
               >
                 {t('authSignUpTab')}
               </button>
@@ -221,14 +262,41 @@ export default function AuthModal({ onClose, language = 'en', onLogout }) {
 
               <label className="form-field">
                 <span>{t('authPassword')}</span>
-                <input
-                  type="password"
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
+                <div className="password-input-wrap">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setShowPassword((prev) => !prev);
+                    }}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </label>
+
+              {mode === 'signin' && (
+                <div className="auth-forgot-row">
+                  <button
+                    type="button"
+                    className="auth-inline-link"
+                    onClick={handleForgotPassword}
+                    disabled={busy}
+                  >
+                    {t('authForgotPassword')}
+                  </button>
+                </div>
+              )}
 
               {error && <div className="alert-error">{error}</div>}
               {notice && <div className="alert-success">{notice}</div>}

@@ -133,6 +133,7 @@ export const en = {
   authProfileSaved: 'Profile updated successfully.',
   authAccountCreated: 'Account created! Please check your email confirmation if enabled, then sign in.',
   authFailed: 'Authentication failed.',
+  authEmailRateLimited: 'Too many emails were requested. Please wait before trying again. For a lasting fix, configure a custom SMTP provider in Supabase.',
   authProfileUpdateError: 'Unable to update profile.',
   authAdminBadge: 'Admin',
   authWelcomeBack: 'Welcome Back!',
